@@ -10,7 +10,11 @@ Open the AI agent you already use, whether that's Claude Code, Codex or any othe
 
 > Set me up from https://github.com/beejsbj/seed
 
-If you have no agent yet, install T3 Code from [t3.codes](https://t3.codes). Its Welcome page installs one for you. Then say the same thing in a new chat.
+**No agent yet?** It's about ten minutes of clicking, with no Terminal:
+
+1. Download T3 Code from [t3.codes/download](https://t3.codes/download), open it, and choose **Skip for now** when it offers T3 Connect.
+2. On the Welcome page, choose **Set up** next to the AI you pay for. Claude Code installs itself from there. For ChatGPT (Codex), Gemini (Antigravity) and others, choose **Add more agents**. Sign in when it asks.
+3. Choose **Start**, start a new chat with no project, and type the sentence above.
 
 Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign in to a few things, and your agent does the rest.
 
