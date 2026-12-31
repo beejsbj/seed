@@ -26,6 +26,7 @@ Read only. Change nothing. Find out:
 - existing global agent instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.pi/agent/AGENTS.md`) and skills folders (`~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills`)
 - where their projects are (folders with `.git`, or recent work folders)
 - their current default browser, and which browsers hold their sign-ins
+- whether they use Apple Notes, Reminders and Messages, and roughly how much
 - whether T3 Code is already installed.
 
 Then show the plan:
@@ -57,6 +58,7 @@ The plan covers what will be installed (steps 2–3), what will change (steps 4�
 | Git | https://git-scm.com (or `brew install git`) | `git --version` |
 | Node.js, LTS | https://nodejs.org (or `brew install node`) | `node --version` is 22 or newer |
 | Python 3 | https://www.python.org (or `brew install python`) | `python3 --version` is 3.10 or newer |
+| Bash, current, as the login shell | `brew install bash`; add its path (`$(brew --prefix)/bin/bash`) to `/etc/shells` (they type their password), then `chsh -s` to it | a new terminal's `echo $SHELL` ends in the Homebrew bash, and `bash --version` is 5 or newer |
 | T3 Code desktop | https://t3.codes (Homebrew: `brew install --cask t3-code`) | T3 opens. After its first launch, `t3 --version` works |
 
 3. **Let T3's Welcome page finish.** It installs and checks a provider, offers the phone step (skip it for now; step 5 does it), and imports existing projects and chats. Sign in to the default provider there. Add any other provider they pay for from T3's model picker, using its official page:
@@ -89,6 +91,9 @@ Install all of these now, even ones they won't use for weeks. Then do the sign-i
 | wacli | WhatsApp search, read, send | https://github.com/openclaw/wacli | `wacli --version` |
 | Ardia + its Command Line plugin | a second browser agents can drive, for sites T3's browser can't handle | https://ardia.dev | `ardia --version`; reading `https://example.com` in a background tab returns "Example Domain" |
 | tldraw office | a whiteboard for diagrams, plans and sketches, which agents can draw on | https://office.tldraw.com | it opens, and its agent skill appears in a new chat's skill list |
+| remindctl | Apple Reminders | https://github.com/openclaw/remindctl | `remindctl status` shows access granted |
+| memo | Apple Notes | https://github.com/antoniorodr/memo | `memo notes` lists their notes |
+| imsg | Messages (iMessage and SMS) | https://github.com/openclaw/imsg | `imsg chats --limit 1 --json` returns a chat |
 | CUA driver | agents can operate desktop apps | https://cua.ai/docs/cua-driver | it lists the open windows |
 | Tailscale | private network between their devices | https://tailscale.com/download | `tailscale status` shows this computer |
 | FluidVoice | dictation in every app, on this computer | https://www.fluidvoice.com | holding **fn** and speaking types text into a note |
@@ -96,7 +101,7 @@ Install all of these now, even ones they won't use for weeks. Then do the sign-i
 Sign-ins and permissions, in this order:
 
 1. **Google, with gog.** Follow gog's quickstart, "Personal mode" (`gog auth setup <their address> --personal --open-console`). They choose their account on one Google page, create the Desktop client and download a file. You pass that file to gog, and they approve access in the browser. Personal mode avoids the weekly sign-out that "Testing" apps get. Check: `gog gmail search 'newer_than:7d' --max 1` and `gog calendar events --today` both return.
-2. **WhatsApp, with wacli.** On the phone: WhatsApp → Linked devices → Link a device, then scan the QR code wacli shows. Wait for the first sync. Add `export WACLI_READONLY=1` to `~/.zshenv`, so agents read by default and send only with `WACLI_READONLY=0` after a yes. Check: `wacli --json chats list --limit 1`.
+2. **WhatsApp, with wacli.** On the phone: WhatsApp → Linked devices → Link a device, then scan the QR code wacli shows. Wait for the first sync. Add `export WACLI_READONLY=1` to `~/.bashrc`, and make `~/.bash_profile` source `~/.bashrc`. Agents then read by default and send only with `WACLI_READONLY=0` after a yes. Also check from a T3 chat that `echo $WACLI_READONLY` prints `1`; T3 starts agents from its own environment. Check: `wacli --json chats list --limit 1`.
 3. **T3 becomes the browser.**
    - In System Settings → Desktop & Dock → Default web browser, choose **T3 Code**. Links now open in T3's Browser panel.
    - Ask them to quit their old browser. Then, in T3 Settings → Browser → Browser profiles → **Add profile** → **Import from**, import that browser's profile and approve any keychain prompt. Safari needs Full Disk Access for T3 during the import: grant it, reopen T3 if macOS asks, and revoke it afterwards.
@@ -108,7 +113,8 @@ Sign-ins and permissions, in this order:
 6. **Tailscale:** sign in. In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS certificates. T3 needs both for its private phone route.
 7. **FluidVoice:** grant Microphone and Accessibility, download the default on-device model, and set the dictation key to **fn** (hold to talk).
 8. **tldraw office:** open it once and accept its offer to install its agent skills, if it makes one.
-9. **Privacy:** open the default provider's privacy or data-controls page and turn off "use my data to improve models", if they agree (recommend yes). Tell them in one sentence why: everything an agent reads goes to that provider.
+9. **Reminders, Notes, Messages:** run each tool's check once, so macOS asks for access: Reminders for `remindctl` (`remindctl authorize`), and Automation for Notes for `memo`. `imsg` reads the Messages database, which needs **Full Disk Access** for T3, meaning T3 can read every file. Ask about this on its own, with a recommendation of yes only if they use iMessage often. Without it, leave `imsg` installed and unused, and write that into the Handbook.
+10. **Privacy:** open the default provider's privacy or data-controls page and turn off "use my data to improve models", if they agree (recommend yes). Tell them in one sentence why: everything an agent reads goes to that provider.
 
 **Check:** every tool's check in the table passes. Write the results into the setup record.
 

@@ -39,6 +39,9 @@ One row per tool. Setup fills this in, and agents keep it current.
 | Ardia | a second browser agents can drive | "use Ardia for …" | | `ardia --version` | | |
 | CUA driver | agents use desktop apps | "change this setting for me" | | lists open windows | re-grant Accessibility, Screen Recording | |
 | tldraw office | a whiteboard both can draw on | "sketch this on the whiteboard" | | opens | | |
+| remindctl | Apple Reminders | "remind me to … on Friday" | | `remindctl status` | re-grant Reminders access | |
+| memo | Apple Notes | "find my note about …" | | `memo notes` | re-grant Automation for Notes | |
+| imsg | Messages (asks before sending) | "what did … text me about …?" | | `imsg chats --limit 1 --json` | needs Full Disk Access for T3 | |
 | Tailscale | the private link between devices | | | `tailscale status` | | |
 | FluidVoice | dictation everywhere: hold **fn** | hold fn and speak | | types into a note | re-grant Microphone, Accessibility | |
 | Git, Node, Python | undo history; runtimes | | | `git --version`, `node --version`, `python3 --version` | | |

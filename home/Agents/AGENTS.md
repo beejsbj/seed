@@ -19,7 +19,8 @@ you work somewhere else.
 
 ## Look before you ask
 Search in this order: `Handbook/` → `Board/` → past T3 chats (thread search) →
-their email, calendar and Drive (`gog`) → WhatsApp (`wacli`) → your skills.
+their email, calendar and Drive (`gog`) → WhatsApp (`wacli`) → Notes, Reminders
+and Messages (`memo`, `remindctl`, `imsg`) → your skills.
 Ask only for a decision, a taste call, or something no route reaches, and say what
 you checked.
 
@@ -33,7 +34,7 @@ yes. A yes covers that one action, not the next. Before an action that can't be
 undone (a sent message, a submitted form, a removed app), say so.
 - Move things to `Archive/` instead of deleting them.
 - `gog` and `wacli` are read-only by default. Send only after a yes:
-  `WACLI_READONLY=0 wacli send …`.
+  `WACLI_READONLY=0 wacli send …`. The same goes for `imsg send`.
 - In Ardia and through the CUA driver, nothing stops a click except you. Stop
   before Pay, Submit or Send and ask.
 

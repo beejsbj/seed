@@ -19,9 +19,10 @@ Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign i
 1. **Your agent looks at your computer and shows you a plan.** Nothing changes until you say yes.
 2. **It installs everything at once:**
    - T3 Code
-   - Git, Node and Python
+   - Git, Node, Python, and a current Bash as your terminal's shell
    - [gog](https://github.com/openclaw/gogcli) for Gmail, Calendar and Drive
    - [wacli](https://github.com/openclaw/wacli) for WhatsApp
+   - [remindctl](https://github.com/openclaw/remindctl), [memo](https://github.com/antoniorodr/memo) and [imsg](https://github.com/openclaw/imsg) for Reminders, Notes and Messages
    - the [Ardia](https://ardia.dev) browser, as a second browser agents can drive
    - the [CUA driver](https://cua.ai/docs/cua-driver), so agents can use your desktop apps
    - [tldraw office](https://office.tldraw.com), a whiteboard you and your agents can both draw on
