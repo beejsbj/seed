@@ -62,4 +62,4 @@ business), save a map so any later session can pick it up. The format is in
 - **This is planning, not doing.** The map is finished when nothing is left to
   decide. Doing the work is a separate task they start on purpose.
 
-<!-- Adapted from Matt Pocock's grilling and wayfinder skills (mattpocock/skills), MIT. See THIRD_PARTY.md in the Seed repository. -->
+<!-- Adapted from Matt Pocock's grilling and wayfinder skills (mattpocock/skills), MIT. Licence: LICENSE.md beside this file. -->

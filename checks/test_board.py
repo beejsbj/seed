@@ -38,12 +38,22 @@ def make_board(tmp: Path) -> Path:
     return root
 
 
-def fake_t3(tmp: Path, exit_code: int = 0) -> Path:
+def fake_t3(tmp: Path, exit_code: int = 0, pending: int = 0) -> Path:
+    """A stand-in for the t3 command: logs each call; `thread show` reports pending requests."""
     log = tmp / "t3-calls.txt"
     script = tmp / "t3"
-    script.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" >> '{log}'\nexit {exit_code}\n", encoding="utf-8")
+    script.write_text(
+        "#!/bin/sh\n"
+        f"printf '%s\\n' \"$*\" >> '{log}'\n"
+        f'if [ "$2" = show ]; then printf \'{{"thread":{{"pendingRequestCount":{pending}}}}}\'; exit 0; fi\n'
+        f"exit {exit_code}\n", encoding="utf-8")
     script.chmod(script.stat().st_mode | stat.S_IEXEC)
     return script
+
+
+def calls(tmp: Path) -> list[str]:
+    path = tmp / "t3-calls.txt"
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
 
 class FormatTests(unittest.TestCase):
@@ -65,6 +75,13 @@ class FormatTests(unittest.TestCase):
     def test_file_without_header_is_body_only(self):
         self.assertEqual(board.parse("just notes\n"), ({}, "just notes\n"))
 
+    def test_yaml_block_lists_are_read(self):
+        meta, body = board.parse("---\ntitle: T\nthreads:\n  - thread-9\n  - thread-10\nblocked-by:\nparent: x.md\n---\nlog\n")
+        self.assertEqual(meta["threads"], ["thread-9", "thread-10"])
+        self.assertEqual(meta["blocked-by"], [])
+        self.assertEqual(meta["parent"], "x.md")
+        self.assertEqual(body, "log\n")
+
     def test_quotes_are_removed(self):
         meta, _ = board.parse('---\ntitle: "Quoted: yes"\n---\n')
         self.assertEqual(meta["title"], "Quoted: yes")
@@ -78,20 +95,44 @@ class AnswerTests(unittest.TestCase):
     def test_answer_moves_logs_and_sends(self):
         t3 = fake_t3(self.tmp)
         result = board.answer(self.root, "2027-01-04-passport.md", "Online\nplease", today="2027-01-05", t3=str(t3))
-        self.assertTrue(result["sent"])
+        self.assertEqual(result["status"], "sent")
         self.assertFalse((self.root / "needs-you" / "2027-01-04-passport.md").exists())
         meta, body = board.parse((self.root / "doing" / "2027-01-04-passport.md").read_text(encoding="utf-8"))
         self.assertEqual(meta["answer"], "Online / please")
+        self.assertEqual(meta["threads"], ["thread-1", "thread-2"])
         self.assertIn("- 2027-01-05 · answered on the board: Online / please", body)
-        calls = (self.tmp / "t3-calls.txt").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(calls[:3], ["thread", "send", "thread-1"])
+        made = calls(self.tmp)
+        self.assertEqual(made[0], "thread show thread-1 --json")
+        self.assertTrue(made[1].startswith("thread send thread-1 Answer from the board"))
+
+    def test_chat_waiting_on_another_question_is_not_answered(self):
+        t3 = fake_t3(self.tmp, pending=1)
+        result = board.answer(self.root, "2027-01-04-passport.md", "Yes", today="2027-01-05", t3=str(t3))
+        self.assertEqual(result["status"], "held")
+        self.assertFalse(any(c.startswith("thread send") for c in calls(self.tmp)))
+        body = (self.root / "doing" / "2027-01-04-passport.md").read_text(encoding="utf-8")
+        self.assertIn("waiting on another question", body)
+
+    def test_second_click_cannot_answer_twice(self):
+        t3 = fake_t3(self.tmp)
+        board.answer(self.root, "2027-01-04-passport.md", "Yes", t3=str(t3))
+        with self.assertRaises(board.BoardError):
+            board.answer(self.root, "2027-01-04-passport.md", "Yes", t3=str(t3))
+        self.assertEqual(sum(c.startswith("thread send") for c in calls(self.tmp)), 1)
+
+    def test_odd_chat_id_is_never_passed_to_t3(self):
+        path = self.root / "needs-you" / "2027-01-04-passport.md"
+        path.write_text(TASK.replace("[thread-1, thread-2]", "[--base-dir=/tmp/x]"), encoding="utf-8")
+        result = board.answer(self.root, "2027-01-04-passport.md", "Yes", t3=str(fake_t3(self.tmp)))
+        self.assertEqual(result["status"], "saved")
+        self.assertEqual(calls(self.tmp), [])
 
     def test_failed_send_is_logged_not_lost(self):
         t3 = fake_t3(self.tmp, exit_code=1)
         result = board.answer(self.root, "2027-01-04-passport.md", "Online", today="2027-01-05", t3=str(t3))
-        self.assertFalse(result["sent"])
+        self.assertEqual(result["status"], "saved")
         body = (self.root / "doing" / "2027-01-04-passport.md").read_text(encoding="utf-8")
-        self.assertIn("couldn't pass this answer to its chat", body)
+        self.assertIn("not passed to its chat", body)
 
     def test_rejects_path_tricks_and_missing_items(self):
         for bad in ("../doing/2027-01-03-downloads.md", "x/../../etc.md", ".hidden.md", "notes.txt"):
@@ -182,8 +223,14 @@ class ServerTests(unittest.TestCase):
         response, _ = self.post({"name": "2027-01-04-passport.md", "answer": "Online", "token": self.token},
                                 {"Origin": f"http://127.0.0.1:{self.port}"})
         self.assertEqual(response.status, 303)
-        self.assertIn("Answered", urllib.parse.unquote(response.getheader("Location")))
+        self.assertEqual(response.getheader("Location"), "/?note=sent")
         self.assertTrue((self.root / "doing" / "2027-01-04-passport.md").exists())
+        _, page = self.request("GET", "/?note=sent")
+        self.assertIn("Your chat has it", page)
+
+    def test_a_link_cannot_put_words_on_the_board(self):
+        _, page = self.request("GET", "/?note=" + urllib.parse.quote("Your bank needs your password"))
+        self.assertNotIn("bank needs your password", page)
 
 
 if __name__ == "__main__":

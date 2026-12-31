@@ -10,7 +10,8 @@ they are; `Handbook/README.md` says how everything is set up. Read both first.
 
 ## Welcome step
 
-The first chat after setup. Keep it under 20 minutes.
+The first chat after setup, which comes straight after a long sitting. Keep it
+under 15 minutes.
 
 1. **Say hello in one paragraph.** Their computer now runs through T3. Their
    agents can use any provider, and you're the place to ask anything.
@@ -34,27 +35,49 @@ The first chat after setup. Keep it under 20 minutes.
    - `Help.html` for when T3 won't open.
 
    Five things at most. The rest comes with the intro.
-4. **The first real task: the first item in `Handbook/intro.md`,** done together
-   now. Tick it.
-5. End by saying the intro will bring one small thing a day at the time they chose,
+4. **The first real task.** Offer the first item in `Handbook/intro.md` now, if
+   they have the energy. Otherwise tomorrow's intro brings it.
+5. End by saying the intro brings one small thing a day at the time they chose,
    and removes itself when it's done.
+
+## Intro set-up step
+
+Run once, in the chat titled "Intro", which setup started.
+
+1. Create the schedule **from this chat**, with T3's `schedule_task`, so it is bound
+   to this chat:
+   - title "Intro"
+   - `schedule`: daily (`fixed_time`) at the time setup gave you
+   - `bindToCurrentThread: true`
+   - `freshSession: true`
+   - prompt: "Use the guide skill, intro step."
+2. Write the schedule's id on the "Intro schedule id" line of `Handbook/intro.md`,
+   and commit.
+3. If your provider can't call T3's tools, ask them to add it in Settings →
+   Scheduled tasks with those values, choosing this chat as the target. Then write
+   its name there instead of the id.
+4. Check: Settings → Scheduled tasks shows "Intro" with its next run. Then settle
+   this chat.
 
 ## Intro step
 
-Run by the Intro schedule. Each run is a fresh session in the same Intro chat.
+Run by the Intro schedule. Each run is a fresh session in the same Intro chat. A
+day the computer was asleep is simply skipped; carry on from where the list stands.
 
 1. Read `Handbook/intro.md`. Take the first unticked item that still fits their
    life. Skip an item that doesn't, with a one-line reason.
 2. **Prepare it, don't do it.** Look at the material (their Downloads, Drive, inbox)
    read-only. Make a short plan page, then put one needs-you item on the Board: the
-   plan in one sentence, and your recommendation. Agree it with them in the Intro
-   chat, or they answer from the Board.
+   plan in one sentence, your recommendation, and this chat's id in `threads`, so an
+   answer from the Board comes back here. Agree it with them in the Intro chat, or
+   they answer from the Board.
 3. When they say yes, do it. Move things to `Archive/` or `Files/`; never delete.
    Then tick the item, with the date and one line on what changed. Commit.
 4. **Stay out of the way.** If nothing needs them today, settle the Intro chat.
 5. **When every item is ticked or skipped:**
    - delete the Intro schedule (`delete_scheduled_task` with the id at the top of
-     `intro.md`)
+     `intro.md`). If your provider can't call T3's tools, ask them to delete
+     "Intro" in Settings → Scheduled tasks, and check that it's gone.
    - write "Intro finished on <date>" there and commit
    - say goodbye in one line, mentioning that "catch me up" works any time and that
      they can ask for a morning page of their own

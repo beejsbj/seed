@@ -22,6 +22,7 @@ written here, only where they live.
 | Skills | `{Workspace}/Agents/skills/`, linked into `~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills` | |
 | Their existing projects | registered in T3 where they are: <!-- list --> | |
 | Papers | `{Workspace}/Files/` (not in Git; part of the computer's normal backup) | |
+| Removed things | `{Workspace}/Archive/` (not in Git; nothing is deleted) | |
 | Phone | T3 app through T3 Connect; Tailscale | |
 | Accounts | <!-- service: which account, signed in where (never the password) --> | |
 
@@ -33,8 +34,8 @@ One row per tool. Setup fills this in, and agents keep it current.
 |---|---|---|---|---|---|---|
 | T3 Code | the one app: chats, projects, Browser, voice, phone | open T3 | | `t3 --version` | | |
 | <!-- provider --> | | | | | | |
-| gog | Gmail, Calendar, Drive, Docs, Sheets | "what's on my calendar today?" | | `gog calendar events --today` | sign-in expired: `gog auth add <address>` | |
-| wacli | WhatsApp search, read, send (read-only by default) | "find the message from … about …" | | `wacli --json chats list --limit 1` | re-link: WhatsApp → Linked devices | |
+| gwscli | Gmail, Calendar, Drive, Docs, Sheets (Google's own; signed in read-only) | "what's on my calendar today?" | | lists today's events | signed out: `gwscli auth login --bundle=readonly` | |
+| wacli | WhatsApp search, read, send (read-only by default; unofficial client) | "find the message from … about …" | LaunchAgent `local.wacli-sync` keeps it current | `wacli --json chats list --limit 1` | re-link: WhatsApp → Linked devices; `launchctl kickstart -k gui/$(id -u)/local.wacli-sync` | |
 | T3 Browser | the default web browser; agents browse signed in as {Name} | open any link | | an agent opens a signed-in site | re-import: Settings → Browser → Browser profiles | |
 | Ardia | a second browser agents can drive | "use Ardia for …" | | `ardia --version` | | |
 | CUA driver | agents use desktop apps | "change this setting for me" | | lists open windows | re-grant Accessibility, Screen Recording | |

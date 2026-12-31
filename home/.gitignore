@@ -1,4 +1,7 @@
 # Papers stay on this computer only.
 Files/
+# Archive keeps what was removed, on this computer only.
+Archive/*
+!Archive/.gitkeep
 .DS_Store
 __pycache__/

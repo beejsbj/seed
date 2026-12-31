@@ -13,9 +13,9 @@ Read-only. Don't resume work, answer for them or change anything.
   since they last looked.
 - **Recent T3 chats:** use thread search and the thread list for the last few days.
   Note which finished and which are waiting on them.
-- **Today and tomorrow on the calendar** (`gog`).
+- **Today and tomorrow on the calendar** (`gwscli`).
 - **Email that needs them.** Only what's worth a decision, not a list of everything
-  (`gog`).
+  (`gwscli`).
 - **The other agents' work:** check the record rather than trusting a summary.
 
 ## Show

@@ -20,7 +20,7 @@ Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign i
 2. **It installs everything at once:**
    - T3 Code
    - Git, Node, Python, and a current Bash as your terminal's shell
-   - [gog](https://github.com/openclaw/gogcli) for Gmail, Calendar and Drive
+   - [gwscli](https://developers.google.com/workspace/guides/workspace-cli), Google's own tool, for Gmail, Calendar and Drive
    - [wacli](https://github.com/openclaw/wacli) for WhatsApp
    - [remindctl](https://github.com/openclaw/remindctl), [memo](https://github.com/antoniorodr/memo) and [imsg](https://github.com/openclaw/imsg) for Reminders, Notes and Messages
    - the [Ardia](https://ardia.dev) browser, as a second browser agents can drive
@@ -30,7 +30,7 @@ Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign i
    - [FluidVoice](https://www.fluidvoice.com) for dictation: hold **fn** and speak, in any app
 3. **It moves you in:**
    - T3 becomes your web browser, with your existing sign-ins imported, so you and your agents browse in the same place
-   - your old chats go into T3
+   - your recent Claude Code, Codex and Pi chats go into T3 (chats in other apps stay where they are)
    - your projects are registered where they already are
    - it creates your workspace and sets T3 up
 4. **It sets up your phone:** the T3 app and Tailscale, so you can talk to your agents from anywhere.
@@ -59,9 +59,11 @@ Press **Board** in T3 to see the board.
 
 - **Your agent is your support.** Nobody maintains your setup for you, and that's on purpose. Ask your agent "how do I…?" or "this is broken". It reads `Handbook/`, which records how every piece was installed and how to fix it. If T3 itself won't open, open `Help.html` in any browser.
 - **Privacy.** Anything an agent reads, such as an email or a document, is sent to the AI provider you use. Setup walks you through that provider's setting for not training on your data.
+- **Signed in as you.** T3's browser gets your existing sign-ins, so agents can use those websites as you. They still ask before paying, submitting or sending.
+- **WhatsApp.** wacli isn't an official WhatsApp app, so linking it carries a small risk to the account. Setup asks first.
 - **Cost.** Seed and T3 Code are free. Your agents run on the plan you already have, and T3's Usage page shows how much you've used.
 - **Asking first.** Agents ask before they send, post, share, pay, accept or delete anything. Google and WhatsApp access start read-only, and sending needs your yes. Some actions can't be undone: a sent message, a submitted form, a removed app.
-- **Running again.** You can run setup again at any time, for example from a newer version of this repository. Each step checks what is already there and skips it.
+- **Setup runs once.** If it stops partway, open a chat and say "continue the computer setup". Your agent picks up where it stopped.
 
 ## Mac first
 

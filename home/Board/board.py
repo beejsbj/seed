@@ -22,6 +22,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -33,6 +34,13 @@ LIST_FIELDS = ("threads", "blocked-by")
 DONE_SHOWN = 12
 MAX_BODY = 16 * 1024
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.md$")
+_CLAIM = threading.Lock()
+THREAD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$")
+NOTES = {
+    "sent": "Answered. Your chat has it.",
+    "saved": "Answered. It's in the task file; your chat will see it next time.",
+    "held": "Answered and saved. The chat is waiting on another question, so it wasn't sent there.",
+}
 
 
 # --- the file format -------------------------------------------------------------
@@ -48,12 +56,21 @@ def parse(text: str) -> tuple[dict, str]:
     rest = text[end + 4 :]
     body = rest[1:] if rest.startswith("\n") else rest
     meta: dict = {}
+    current = None
     for line in text[4:end].splitlines():
+        stripped = line.strip()
+        if current and stripped.startswith("- ") and line[:1].isspace():
+            meta[current].append(_unquote(stripped[2:]))  # a YAML block list item
+            continue
+        current = None
         key, sep, value = line.partition(":")
         key, value = key.strip(), value.strip()
         if not sep or not key or key.startswith("#"):
             continue
-        if value.startswith("[") and value.endswith("]"):
+        if not value and key in LIST_FIELDS:
+            meta[key] = []
+            current = key
+        elif value.startswith("[") and value.endswith("]"):
             meta[key] = [_unquote(v) for v in value[1:-1].split(",") if v.strip()]
         else:
             meta[key] = _unquote(value)
@@ -116,57 +133,83 @@ class BoardError(Exception):
     pass
 
 
+ERRORS = {
+    "bad-name": "That isn't a task file name.",
+    "empty": "The answer is empty.",
+    "too-long": "The answer is too long for the board; say it in the chat instead.",
+    "gone": "This item isn't waiting on you any more. Refresh the board.",
+    "clash": "A task with this name is already in doing/. Ask an agent to sort it out.",
+    "error": "Something went wrong. Ask an agent to look at the board.",
+}
+
+
 def answer(root: Path, name: str, text: str, today: str | None = None, t3: str | None = None) -> dict:
     """Record an answer to a needs-you task, move it to doing/, and tell its chat."""
     if not NAME.match(name):
-        raise BoardError("That isn't a task file name.")
+        raise BoardError(ERRORS["bad-name"])
     text = text.strip()
     if not text:
-        raise BoardError("The answer is empty.")
+        raise BoardError(ERRORS["empty"])
     if len(text) > 4000:
-        raise BoardError("The answer is too long for the board; say it in the chat instead.")
+        raise BoardError(ERRORS["too-long"])
     source = root / "needs-you" / name
     target = root / "doing" / name
-    if not source.is_file():
-        raise BoardError("This item isn't waiting on you any more. Refresh the board.")
-    if target.exists():
-        raise BoardError("A task with this name is already in doing/. Ask an agent to sort it out.")
+    with _CLAIM:  # one answer at a time, so a double click can't answer twice
+        if not source.is_file():
+            raise BoardError(ERRORS["gone"])
+        if target.exists():
+            raise BoardError(ERRORS["clash"])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(source, target)  # claim the task before telling its chat
+        except FileNotFoundError:
+            raise BoardError(ERRORS["gone"]) from None
     today = today or dt.date.today().isoformat()
-    meta, body = parse(source.read_text(encoding="utf-8"))
+    meta, body = parse(target.read_text(encoding="utf-8"))
     meta["answer"] = _oneline(text)
     if body and not body.endswith("\n"):
         body += "\n"
     body += f"- {today} · answered on the board: {_oneline(text)}\n"
 
-    sent = False
+    status = "saved"
     threads = meta.get("threads") or []
     if isinstance(threads, str):
         threads = [threads] if threads else []
     if threads:
         title = meta.get("title") or name
         message = f'Answer from the board on "{title}" ({name}): {text}'
-        sent, problem = _send(threads[0], message, t3)
-        if not sent:
-            body += f"- {today} · couldn't pass this answer to its chat ({problem}); it is recorded here.\n"
+        status, problem = _send(threads[0], message, t3)
+        if status != "sent":
+            body += f"- {today} · not passed to its chat ({problem}); it is recorded here.\n"
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(dump(meta, body), encoding="utf-8")
-    source.unlink()
-    return {"name": name, "lane": "doing", "sent": sent}
+    return {"name": name, "lane": "doing", "status": status, "sent": status == "sent"}
 
 
-def _send(thread: str, message: str, t3: str | None) -> tuple[bool, str]:
+def _send(thread: str, message: str, t3: str | None) -> tuple[str, str]:
+    """Pass the answer to its chat. Returns (status, problem): sent, held or saved."""
+    if not THREAD.match(thread):
+        return "saved", "the chat id looks wrong"
     binary = t3 or os.environ.get("BOARD_T3") or shutil.which("t3")
     if not binary:
-        return False, "the t3 command isn't on PATH"
+        return "saved", "the t3 command isn't on PATH"
     try:
+        shown = subprocess.run([binary, "thread", "show", thread, "--json"],
+                               capture_output=True, text=True, timeout=30)
+        if shown.returncode != 0:
+            return "saved", f"t3 couldn't find the chat (exit {shown.returncode})"
+        state = json.loads(shown.stdout or "{}").get("thread", {})
+        # `t3 thread send` delivers to a chat waiting on a question as that question's answer;
+        # never let a board answer land on a different question.
+        if state.get("pendingRequestCount"):
+            return "held", "the chat is waiting on another question"
         result = subprocess.run([binary, "thread", "send", thread, message],
                                 capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return False, type(exc).__name__
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return "saved", type(exc).__name__
     if result.returncode != 0:
-        return False, f"t3 exited {result.returncode}"
-    return True, ""
+        return "saved", f"t3 exited {result.returncode}"
+    return "sent", ""
 
 
 # --- the page ----------------------------------------------------------------------
@@ -320,8 +363,8 @@ def make_handler(root: Path, port: int, token: str, t3: str | None = None):
                 return self._send(200, version(root), "text/plain; charset=utf-8")
             if path.path != "/":
                 return self._send(404, "Not found.", "text/plain; charset=utf-8")
-            flash = urllib.parse.parse_qs(path.query).get("note", [""])[0][:300]
-            self._send(200, render(load(root), token, version(root), flash))
+            code = urllib.parse.parse_qs(path.query).get("note", [""])[0]
+            self._send(200, render(load(root), token, version(root), NOTES.get(code, ERRORS.get(code, ""))))
 
         def do_POST(self):
             if not self._host_ok():
@@ -341,11 +384,10 @@ def make_handler(root: Path, port: int, token: str, t3: str | None = None):
             if not secrets.compare_digest(form.get("token", [""])[0], token):
                 return self._send(403, "This page is out of date. Reload the board.", "text/plain; charset=utf-8")
             try:
-                result = answer(root, form.get("name", [""])[0], form.get("answer", [""])[0], t3=t3)
-                note = "Answered." + (" Your chat has it." if result["sent"] else " It's in the task file.")
+                code = answer(root, form.get("name", [""])[0], form.get("answer", [""])[0], t3=t3)["status"]
             except BoardError as exc:
-                note = str(exc)
-            self._send(303, "", extra={"Location": "/?note=" + urllib.parse.quote(note)})
+                code = next((k for k, v in ERRORS.items() if v == str(exc)), "error")
+            self._send(303, "", extra={"Location": "/?note=" + code})
 
     return Handler
 

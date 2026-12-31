@@ -1,6 +1,6 @@
 # Third-party notices
 
-`home/Agents/skills/interview-me` is adapted from the grilling and wayfinder skills in
+`home/Agents/skills/interview-me` (licence copy in its `LICENSE.md`) is adapted from the grilling and wayfinder skills in
 [mattpocock/skills](https://github.com/mattpocock/skills), used under the MIT License:
 
 ```

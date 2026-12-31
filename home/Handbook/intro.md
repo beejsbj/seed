@@ -14,9 +14,10 @@ When every item is ticked or skipped, delete the schedule and write the date bel
 - [ ] **Sort Documents.** Papers worth keeping go to `Files/<person>/<kind>/`; the
       rest stays where it is. *Shows: Files.*
 - [ ] **Tidy Google Drive.** Duplicates, very old files, a simple folder plan.
-      Change it only with a yes. *Shows: gog.*
+      Changing Drive needs one more Google sign-in, with a yes. *Shows: gwscli.*
 - [ ] **Inbox clean-up.** Newsletters worth unsubscribing from, and a draft for a
-      reply they owe. Nothing is sent without a yes. *Shows: email, asking first.*
+      reply they owe. Drafting needs one more Google sign-in, and nothing is sent
+      without a yes. *Shows: email, asking first.*
 - [ ] **The Board.** Something from these chores that is waiting on {Name}, answered
       from the Board button. *Shows: the Board.*
 - [ ] **From the phone.** Ask something from the T3 app and get the answer there.

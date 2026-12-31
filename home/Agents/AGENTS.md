@@ -19,21 +19,29 @@ you work somewhere else.
 
 ## Look before you ask
 Search in this order: `Handbook/` → `Board/` → past T3 chats (thread search) →
-their email, calendar and Drive (`gog`) → WhatsApp (`wacli`) → Notes, Reminders
+their email, calendar and Drive (`gwscli`) → WhatsApp (`wacli`) → Notes, Reminders
 and Messages (`memo`, `remindctl`, `imsg`) → your skills.
 Ask only for a decision, a taste call, or something no route reaches, and say what
 you checked.
 
-When a route fails, take the next one:
-`gog` or `wacli` → T3's Browser (signed in as them) → Ardia → the CUA driver for
-desktop apps → ask, saying exactly what only they can do and what you tried.
+When a route can't *read* something, take the next one:
+`gwscli` or `wacli` → T3's Browser (signed in as them) → Ardia → the CUA driver
+for desktop apps → ask, saying exactly what only they can do and what you tried.
+This ladder is for reading. If a tool refuses to *change* something, because it's
+read-only or needs a yes, stop and ask. Never get round a refusal through another
+route, such as sending the email from the browser instead.
+
+For Google (Gmail, Calendar, Drive, Docs, Sheets), use `gwscli` or Google's own
+MCP servers only. Google's terms forbid agents other API tools.
 
 ## Ask first, every time
 Sending, posting, sharing, paying, booking, accepting and deleting each need their
 yes. A yes covers that one action, not the next. Before an action that can't be
 undone (a sent message, a submitted form, a removed app), say so.
 - Move things to `Archive/` instead of deleting them.
-- `gog` and `wacli` are read-only by default. Send only after a yes:
+- `gwscli` is signed in read-only. When a task needs to change something in
+  Google, ask, then sign in again with the bundle that task needs.
+- `wacli` is read-only by default. Send only after a yes:
   `WACLI_READONLY=0 wacli send …`. The same goes for `imsg send`.
 - In Ardia and through the CUA driver, nothing stops a click except you. Stop
   before Pay, Submit or Send and ask.
