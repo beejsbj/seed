@@ -65,7 +65,7 @@ Seed lives in `~/seed-setup` until step 9 deletes it, and only there. Where this
 mkdir -p ~/seed-setup && curl -fsSL https://github.com/beejsbj/seed/archive/refs/heads/main.tar.gz | tar -xz -C ~/seed-setup --strip-components=1
 ```
 
-Keep the record in `SEED/progress.md` until the workspace exists, then in `<workspace>/Handbook/setup-<date>.md`, and leave a line in `SEED/progress.md` saying where it moved. Record the round-1 answers, each step done with its check, and what failed and how you fixed it.
+Keep the record in `SEED/progress.md` until the workspace exists, then in `<workspace>/Handbook/setup-<date>.md`, and leave a line in `SEED/progress.md` saying where it moved. Record the round-1 answers, each step done with its check, and what failed and how you fixed it. Keep their private details out of it: no email addresses, phone numbers, message or email contents, family members' names, or passwords. "Gmail signed in" is enough.
 
 **You are resuming** if `SEED/progress.md` exists, or a `Handbook/setup-*.md` says `Status: in progress`. Read it, skip what's done, and carry on. Setup runs once. If a workspace from an earlier, finished setup exists, stop and ask; never overwrite it.
 
@@ -134,7 +134,7 @@ Round 1:
 3. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there. Bash also picks up anything zsh adds to PATH, now and later, such as an install line they paste into `~/.zshrc`.
 4. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
    - They grant the CUA driver Accessibility and Screen Recording when macOS asks.
-   - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.
+   - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Leave saved payment cards out of the import if Ardia offers the choice; agents never need them. Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.
 5. **Restart T3, so your shell finds the new tools.** T3 started before they existed, so your own PATH doesn't include them yet.
    - Write the record first.
    - Ask them to quit T3 (⌘Q) and open it again, go back to this chat, and say "continue".
@@ -196,7 +196,7 @@ Then, in order:
    - In Ardia, open the Tailscale admin console's DNS page and turn on MagicDNS.
    - The HTTPS certificates switch is theirs to click, since the plan told them what it publishes.
    - Check: `tailscale status` shows this computer.
-5. **tldraw office.** Open it once, and accept if it offers to install its agent skills.
+5. **tldraw office.** Open it once, and accept if it offers to install its agent skills. If it closes straight away, leave it installed, add a `Board/later/` item to try again after the next macOS update, and move on.
 6. **Reminders, Notes, Messages.**
    - Run `remindctl authorize` and `memo notes`; they click Allow on each prompt.
    - If round 1 said yes to Messages, they turn on T3 Code in System Settings → Privacy & Security → Full Disk Access, and T3 restarts. Check, from a T3 chat: `imsg chats --limit 1 --json`.

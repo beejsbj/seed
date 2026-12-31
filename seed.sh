@@ -68,6 +68,7 @@ need_brew() {
     exit 3
   }
   eval "$("$BREW" shellenv)"
+  export HOMEBREW_NO_ASK=1  # Homebrew 7 asks [y/n] before installing; an agent's shell can't answer
 }
 
 version_at_least() {  # version_at_least "3.12.1" 3 10
@@ -318,6 +319,14 @@ curl_install() {  # curl_install <command> <script url>
   { have "$1" || [ -x "$HOME/.local/bin/$1" ]; } && pass "$1 installed" || fail "$1: installer from $2 failed"
 }
 
+tailscale_command() {  # the Mac app ships its CLI inside the bundle; a symlink to it prints nothing
+  local cli="/Applications/Tailscale.app/Contents/MacOS/Tailscale" target
+  [ -x "$cli" ] || return 0
+  have tailscale && { pass "tailscale command"; return 0; }
+  target="$("$BREW" --prefix)/bin/tailscale"
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$cli" > "$target" && chmod +x "$target" && pass "tailscale command ($target)" || fail "couldn't create $target"
+}
+
 cmd_tools() {
   need_brew
   local whatsapp=1
@@ -328,8 +337,8 @@ cmd_tools() {
   brew_formula imsg steipete/tap/imsg
   brew_formula memo antoniorodr/memo/memo
   if arm_mac && mac_ok 14; then brew_cask "Ardia" ardia; else skip "Ardia needs Apple silicon and macOS 14+; use T3's Browser"; fi
-  if app_path "Tailscale" >/dev/null; then pass "Tailscale already installed"
-  elif sudo -n true 2>/dev/null; then brew_cask "Tailscale" tailscale-app
+  if app_path "Tailscale" >/dev/null; then pass "Tailscale already installed"; tailscale_command
+  elif sudo -n true 2>/dev/null; then brew_cask "Tailscale" tailscale-app && tailscale_command
   else note "Tailscale's installer needs the Mac password."; needs_person "brew install --cask tailscale-app"; fi
   if mac_ok 15; then brew_cask "FluidVoice" fluidvoice; else skip "FluidVoice needs macOS 15 or later; use T3's microphone and Apple's Dictation"; fi
   brew_cask "tldraw office" tldraw
@@ -481,7 +490,8 @@ cmd_check() {
   if arm_mac && mac_ok 14; then { app_path "Ardia" >/dev/null && pass "Ardia app"; } || fail "Ardia app"; else skip "Ardia (needs Apple silicon, macOS 14)"; fi
   if [ -n "$dir" ]; then
     [ -d "$dir/.git" ] && pass "workspace is a git repository" || fail "workspace is a git repository"
-    grep -rl -e '{Name}' -e '{Language}' -e '{Workspace}' "$dir" --exclude-dir=.git >/dev/null 2>&1 && fail "placeholders left in workspace" || pass "no placeholders left"
+    grep -rl -e '{Name}' -e '{Language}' -e '{Workspace}' "$dir" --exclude-dir=.git --exclude-dir=Archive --exclude-dir=Files --exclude='setup-*.md' >/dev/null 2>&1 \
+      && fail "placeholders left in workspace" || pass "no placeholders left"
     [ -d "$dir/Files" ] && pass "Files/ exists" || fail "Files/ exists"
     local t
     for t in $RULE_TARGETS; do
