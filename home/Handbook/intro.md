@@ -23,8 +23,8 @@ When every item is ticked or skipped, delete the schedule and write the date bel
 - [ ] **From the phone.** Ask something from the T3 app and get the answer there.
       *Shows: the phone, notifications.*
 - [ ] **WhatsApp.** Find a message they lost. *Shows: wacli.*
-- [ ] **A reminder and a note.** Say "remind me to … on Friday" while holding **fn**,
-      then find an old note. *Shows: remindctl, memo.*
+- [ ] **A reminder and a note (Mac).** Say "remind me to … on Friday" while holding
+      **fn**, then find an old note. *Shows: remindctl, memo.*
 - [ ] **A signed-in website task:** renew, book, check an account. Stop before
       Pay or Submit. *Shows: T3's Browser, Ardia if needed.*
 - [ ] **A desktop setting they can never find.** *Shows: the CUA driver.*

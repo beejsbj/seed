@@ -28,21 +28,22 @@ written here, only where they live.
 
 ## Tools
 
-One row per tool. Setup fills this in, and agents keep it current.
+One row per tool. Setup fills this in, and agents keep it current. Delete the rows for tools this computer doesn't have, such as the Mac-only ones elsewhere.
 
 | Tool | For | Start with | Installed by | Check | Fix | Remove |
 |---|---|---|---|---|---|---|
 | T3 Code | the one app: chats, projects, Browser, voice, phone | open T3 | | `t3 --version` | | |
 | <!-- provider --> | | | | | | |
+| <!-- provider's Google connector, if connected --> | Gmail, Calendar, Drive inside that provider | | | | | |
 | gwscli | Gmail, Calendar, Drive, Docs, Sheets (Google's own; signed in read-only) | "what's on my calendar today?" | | lists today's events | signed out: `gwscli auth login --bundle=readonly` | |
 | wacli | WhatsApp search, read, send (read-only by default; unofficial client) | "find the message from … about …" | LaunchAgent `local.wacli-sync` keeps it current | `wacli --json chats list --limit 1` | re-link: WhatsApp → Linked devices; `launchctl kickstart -k gui/$(id -u)/local.wacli-sync` | |
 | T3 Browser | the default web browser; agents browse signed in as {Name} | open any link | | an agent opens a signed-in site | re-import: Settings → Browser → Browser profiles | |
 | Ardia | a second browser agents can drive | "use Ardia for …" | | `ardia --version` | | |
 | CUA driver | agents use desktop apps | "change this setting for me" | | lists open windows | re-grant Accessibility, Screen Recording | |
 | tldraw office | a whiteboard both can draw on | "sketch this on the whiteboard" | | opens | | |
-| remindctl | Apple Reminders | "remind me to … on Friday" | | `remindctl status` | re-grant Reminders access | |
-| memo | Apple Notes | "find my note about …" | | `memo notes` | re-grant Automation for Notes | |
-| imsg | Messages (asks before sending) | "what did … text me about …?" | | `imsg chats --limit 1 --json` | needs Full Disk Access for T3 | |
+| remindctl (Mac) | Apple Reminders | "remind me to … on Friday" | | `remindctl status` | re-grant Reminders access | |
+| memo (Mac) | Apple Notes | "find my note about …" | | `memo notes` | re-grant Automation for Notes | |
+| imsg (Mac) | Messages (asks before sending) | "what did … text me about …?" | | `imsg chats --limit 1 --json` | needs Full Disk Access for T3 | |
 | Tailscale | the private link between devices | | | `tailscale status` | | |
 | FluidVoice | dictation everywhere: hold **fn** | hold fn and speak | | types into a note | re-grant Microphone, Accessibility | |
 | Git, Node, Python | undo history; runtimes | | | `git --version`, `node --version`, `python3 --version` | | |

@@ -20,9 +20,9 @@ Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign i
 2. **It installs everything at once:**
    - T3 Code
    - Git, Node, Python, and a current Bash as your terminal's shell
-   - [gwscli](https://developers.google.com/workspace/guides/workspace-cli), Google's own tool, for Gmail, Calendar and Drive
+   - [gwscli](https://developers.google.com/workspace/guides/workspace-cli), Google's own tool, for Gmail, Calendar and Drive in every provider, plus your provider's own Google connector if it has one
    - [wacli](https://github.com/openclaw/wacli) for WhatsApp
-   - [remindctl](https://github.com/openclaw/remindctl), [memo](https://github.com/antoniorodr/memo) and [imsg](https://github.com/openclaw/imsg) for Reminders, Notes and Messages
+   - on a Mac, [remindctl](https://github.com/openclaw/remindctl), [memo](https://github.com/antoniorodr/memo) and [imsg](https://github.com/openclaw/imsg) for Reminders, Notes and Messages
    - the [Ardia](https://ardia.dev) browser, as a second browser agents can drive
    - the [CUA driver](https://cua.ai/docs/cua-driver), so agents can use your desktop apps
    - [tldraw office](https://office.tldraw.com), a whiteboard you and your agents can both draw on

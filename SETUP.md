@@ -110,15 +110,15 @@ Then ask round 1:
 
 ## 3. Tools and sign-ins
 
-Install all of these now, even ones they won't use for weeks. Skip only what round 1 ruled out. Then do the sign-ins as one batch.
+Install all of these now, even ones they won't use for weeks. Skip only what round 1 ruled out, and the rows marked **Mac** on any other computer. Then do the sign-ins as one batch.
 
 | Tool | Its job | Official page | Check |
 |---|---|---|---|
 | gwscli | Gmail, Calendar, Drive, Docs, Sheets: Google's own command line, which agents must use for Google from 1 February 2027 | https://developers.google.com/workspace/guides/workspace-cli | `gwscli version` |
 | wacli | WhatsApp search, read, send | https://github.com/openclaw/wacli | `wacli --version` |
-| remindctl | Apple Reminders | https://github.com/openclaw/remindctl | `remindctl status` shows access granted |
-| memo | Apple Notes | https://github.com/antoniorodr/memo | `memo notes` lists their notes |
-| imsg | Messages (iMessage and SMS) | https://github.com/openclaw/imsg | `imsg chats --limit 1 --json` returns a chat |
+| remindctl (**Mac**) | Apple Reminders | https://github.com/openclaw/remindctl | `remindctl status` shows access granted |
+| memo (**Mac**) | Apple Notes | https://github.com/antoniorodr/memo | `memo notes` lists their notes |
+| imsg (**Mac**) | Messages (iMessage and SMS) | https://github.com/openclaw/imsg | `imsg chats --limit 1 --json` returns a chat |
 | Ardia + its Command Line plugin | a second browser agents can drive, for sites T3's browser can't handle | https://ardia.dev | `ardia --version`; reading `https://example.com` in a background tab returns "Example Domain" |
 | CUA driver | agents can operate desktop apps | https://cua.ai/docs/cua-driver | it lists the open windows |
 | tldraw office | a whiteboard for diagrams, plans and sketches, which agents can draw on | https://office.tldraw.com | it opens, and its agent skill appears in a new chat's skill list |
@@ -134,6 +134,7 @@ Sign-ins and permissions, in this order:
    - Once gwscli has stored the downloaded client file, delete it from Downloads (setup created it, and it's a key).
    - Check: gwscli lists today's calendar events and one recent email subject.
    - Agents start with read-only access, enforced by Google. When a task needs to change something (a draft, a Drive tidy), the agent asks first, then signs in again with the bundle that task needs (`gwscli auth --help`).
+   - **Their provider's own Google connector, too.** If the default provider offers one, connect it as well, because it's one click and works inside that provider. For example: Claude's Gmail, Calendar and Drive connectors in claude.ai settings, ChatGPT's Gmail and Drive apps for Codex, or Antigravity's Google plugins. gwscli stays the route every provider shares, including Pi.
 2. **WhatsApp, with wacli** (if round 1 said yes).
    - On the phone: WhatsApp → Linked devices → Link a device, then scan the QR code wacli shows. Wait for the first sync.
    - Keep the copy current with a LaunchAgent: `~/Library/LaunchAgents/local.wacli-sync.plist` runs `wacli sync --follow` at login with `WACLI_READONLY=0` for that process only.
@@ -150,7 +151,7 @@ Sign-ins and permissions, in this order:
 6. **Tailscale:** sign in. In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS certificates. T3 needs both for its private phone route.
 7. **FluidVoice:** grant Microphone and Accessibility, download the default on-device model, and set the dictation key to **fn** (hold to talk). In System Settings → Keyboard, set "Press 🌐 key to" → **Do Nothing**, so fn doesn't also open emoji or Apple's dictation.
 8. **tldraw office:** open it once and accept its offer to install its agent skills, if it makes one.
-9. **Reminders, Notes, Messages:**
+9. **Reminders, Notes, Messages (Mac only):**
    - Run `remindctl authorize`, and run `memo notes` once so macOS asks for Automation access to Notes.
    - `imsg` reads the Messages database, which needs **Full Disk Access** for T3, meaning T3 can read every file. Ask about this on its own, and recommend yes only if they use iMessage often. Without it, leave `imsg` installed and unused, and say so in the Handbook.
 10. **Privacy:** open the default provider's privacy or data-controls page and turn off "use my data to improve models", if they agree (recommend yes).
@@ -176,7 +177,7 @@ Sign-ins and permissions, in this order:
    - `show-it`
    - `interview-me`
 3. **Tools are reachable from T3.** T3 starts agents from its own environment, so check from a new T3 chat, not from Terminal:
-   - `command -v gwscli wacli remindctl memo imsg ardia python3` finds each tool
+   - `command -v gwscli wacli ardia python3` finds each tool (on a Mac, also `remindctl memo imsg`)
    - `echo $WACLI_READONLY` prints `1`
 
    If not, add the folders to T3's provider environment (Settings → Providers → the provider → Environment) and check again.

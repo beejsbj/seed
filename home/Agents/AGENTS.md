@@ -19,8 +19,9 @@ you work somewhere else.
 
 ## Look before you ask
 Search in this order: `Handbook/` → `Board/` → past T3 chats (thread search) →
-their email, calendar and Drive (`gwscli`) → WhatsApp (`wacli`) → Notes, Reminders
-and Messages (`memo`, `remindctl`, `imsg`) → your skills.
+their email, calendar and Drive (your provider's Google connector, or `gwscli`) →
+WhatsApp (`wacli`) → on a Mac, Notes, Reminders and Messages (`memo`,
+`remindctl`, `imsg`) → your skills.
 Ask only for a decision, a taste call, or something no route reaches, and say what
 you checked.
 
@@ -31,8 +32,9 @@ This ladder is for reading. If a tool refuses to *change* something, because it'
 read-only or needs a yes, stop and ask. Never get round a refusal through another
 route, such as sending the email from the browser instead.
 
-For Google (Gmail, Calendar, Drive, Docs, Sheets), use `gwscli` or Google's own
-MCP servers only. Google's terms forbid agents other API tools.
+For Google (Gmail, Calendar, Drive, Docs, Sheets), use your provider's own Google
+connector, `gwscli`, or Google's own MCP servers. Google's terms forbid agents
+other API tools.
 
 ## Ask first, every time
 Sending, posting, sharing, paying, booking, accepting and deleting each need their
