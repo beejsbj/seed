@@ -28,7 +28,8 @@ under 15 minutes.
 3. **The tour, as one page** (`show-it`). Show:
    - the Home project
    - starting a chat
-   - dictation (hold **fn**)
+   - talking instead of typing: T3's microphone in the message box, and **fn** for
+     every other app
    - the Board button
    - where "needs you" items appear
    - the phone app

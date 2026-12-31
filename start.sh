@@ -114,6 +114,8 @@ info "2. On the Welcome page, choose Set up next to the AI you pay for, and sign
 info "   Claude Code installs from there; for ChatGPT (Codex), Gemini (Antigravity) and others,"
 info "   choose Add more agents."
 info "3. Choose Start, then start a new chat with no project."
+info "   To talk instead of type, use the microphone in the message box. If it asks, choose"
+info "   Settings, Voice, Transcribe with: this computer."
 info "4. Paste with Command-V and press Return. Your first message is already copied:"
 info "   \"$SENTENCE\""
 info "Your agent does the rest, and tells you when it needs you."

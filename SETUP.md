@@ -1,188 +1,180 @@
 # Seed setup
 
-You are an AI agent. The person you work for asked you to set up their computer from this repository. Follow this file from the top, once, until step 8 passes. At the end this copy of Seed is deleted and nothing named Seed remains. Everything you leave behind is theirs, and from then on you, their agent, are their support.
+You are an AI agent. The person you work for asked you to set up their computer from this repository. Follow this file from the top, once, until step 9 passes. At the end this copy of Seed is deleted and nothing named Seed remains. Everything you leave behind is theirs, and from then on you, their agent, are their support.
+
+**Split of work.** `seed.sh` does the mechanical work: installs, files, links, checks. You do the conversation, the decisions, and anything that needs judgment. Run `seed.sh` commands as written, and don't redo by hand what one of them does. Its output lines mean:
+
+- `PASS`: done.
+- `FAIL`: not done. Fix it, or ask the person.
+- `NEEDS-PERSON`: give them that exact line to paste into the Terminal app.
+- `ARCHIVED`: an old file was moved; see the step.
+- `STOP`: read the reason, and don't go on until it's resolved.
+
+**Do the clicking yourself.** From step 2, you have the CUA driver for desktop apps and Ardia for websites, both signed in and permitted. Use them to click through System Settings, T3's Settings and web consoles instead of making the person do it. Whatever `seed.sh` refuses, or the rules below forbid, is theirs.
+
+**Never click these for them.** Show them, explain, and wait:
+- a password or passcode
+- a macOS privacy or permission prompt
+- a consent screen, such as Google's "Allow"
+- a payment
+- anything that can't be undone.
 
 ## How to run this
 
 - **The setup choices are already made.** Don't offer alternatives unless a step can't work on this computer.
 - **Stay out of their work.** Don't move, rename or reorganise their existing projects or files. Register projects where they are.
-- **Ask in rounds.** When you need decisions, ask every question you can ask now in one message. Number each question, give your recommendation, and word it so that "yes" accepts the recommendation. Then wait for the answers.
-- **They do only what you can't:** sign-ins, codes, QR scans, permission dialogs. For each one, say exactly what to click and why, one step at a time.
-- **Passwords.** Commands that ask for the computer's password (the Homebrew installer, `sudo`, `chsh`) can't take it from your shell. Give them the exact command to paste into the Terminal app, wait until they say it's done, then check.
-- **Never put a secret in the chat.** Inside T3, use `/secret` or the private request card. Elsewhere, let the tool ask for it in its own prompt or browser window.
-- **Follow today's official instructions.** Each tool below names its official page. Read it and do what it says now, because install commands change. Prefer Homebrew where the page offers it.
+- **Ask in rounds.** Put every question you can ask now in one message. Number each one, give your recommendation, and word it so that "yes" accepts it. Then wait.
+- **Passwords.** Lines that ask for the computer's password can't take it from your shell. Give them the exact line to paste into Terminal, wait until they say it's done, then check.
+- **Never put a secret in the chat.** Inside T3, use `/secret` or the private request card. Elsewhere, let the tool ask in its own prompt or browser window.
 - **Prove every step.** A step is done when its check passes, not when a command exits.
 - **Get a specific yes before anything that can't be undone:** removing an app, deleting a file, sending a message.
-- **Tested platform: macOS.** On Windows or Linux, say so before step 2, list what differs (README, "Mac first"), and ask whether to continue.
+- **Tested platform: macOS.** `seed.sh` runs only on a Mac. On Windows or Linux, say so before anything else, list what differs (README, "Mac first"), and ask whether to continue by hand.
 
 ### Where Seed lives during setup, and how to resume
 
-Seed lives in `~/seed-setup` (below, `SEED`) until step 8 deletes it. Don't put it in a temporary folder: macOS clears those, and setup may span a restart. If it isn't there yet, download it. This needs no Git:
+Seed lives in `~/seed-setup` (below, `SEED`) until step 9 deletes it. Downloading it is the only change you make before the plan is agreed. If it isn't there yet:
 
 ```
 mkdir -p ~/seed-setup && curl -fsSL https://github.com/beejsbj/seed/archive/refs/heads/main.tar.gz | tar -xz -C ~/seed-setup --strip-components=1
 ```
 
-Keep the record in `SEED/progress.md` until the workspace exists, then in `<workspace>/Handbook/setup-<date>.md`, and leave a line in `SEED/progress.md` saying where it moved. Record:
-- the answers to round 1
-- each step done, and its check
-- what failed, and how you fixed it.
+Keep the record in `SEED/progress.md` until the workspace exists, then in `<workspace>/Handbook/setup-<date>.md`, and leave a line in `SEED/progress.md` saying where it moved. Record the round-1 answers, each step done with its check, and what failed and how you fixed it.
 
 **You are resuming** if `SEED/progress.md` exists, or a `Handbook/setup-*.md` says `Status: in progress`. Read it, skip what's done, and carry on. Setup runs once. If a workspace from an earlier, finished setup exists, stop and ask; never overwrite it.
 
 ## 1. Look, then plan
 
-Read only. Change nothing. Find out:
+**Voice, before anything else.** The person should be able to talk instead of type for the whole setup.
+- **In T3, which is the usual case:** T3's own microphone is in the message box (or ⌘⇧D). If it isn't ready, they open Settings → Voice → **Transcribe with** and choose this computer. On macOS 26 or later that's Apple Speech, with nothing to download. On earlier versions they download the suggested model there, which takes a minute. They also turn **Clean up transcripts** off. Then they hold the microphone, speak, and send.
+- **Outside T3:** for example, started from Codex in Terminal. They turn on Apple's Dictation (System Settings → Keyboard → Dictation) and press the microphone key, until T3 arrives in step 3. Then they set up T3's voice as above.
 
-- the OS and version, the chip, free disk space, and whether Homebrew, Git, Node and Python are installed
-- which AI agent apps and command-line tools are installed and which are running: Claude, ChatGPT, Codex, Cursor, Windsurf, Antigravity, Copilot, OpenCode, Pi and similar. Note their memory use and whether they start at login.
-- existing global agent instructions (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.pi/agent/AGENTS.md`) and skills folders (`~/.claude/skills`, `~/.agents/skills`, `~/.gemini/config/skills`)
-- where their projects are (folders with `.git`, or recent work folders)
-- their current default browser, and which browsers hold their sign-ins
-- whether they use WhatsApp, Apple Notes, Reminders and Messages, and roughly how much
-- when the computer is usually on and open
-- whether T3 Code is already installed.
+FluidVoice (step 2) adds dictation in every other app.
+
+Run `bash SEED/seed.sh look`. It reads and changes nothing. Ask them only what it can't see:
+- their default browser, and where they're signed in
+- how much they use WhatsApp, Notes, Reminders and Messages
+- their phone
+- when the computer is usually on.
 
 Then show the plan:
-
-- **Inside T3:** as a page, using `html_preview` and then `html_render`.
+- **Inside T3:** as a page, with `html_preview` and then `html_render`.
 - **Elsewhere:** as a short message.
 
-The plan covers what will be installed (steps 2–3), what will change (steps 4–5), what will be quit or removed (step 6), that it takes about 90 minutes, and which sign-ins they'll do. Say plainly:
-- Agents will be able to use the websites they're signed in to, as them. They will still ask before paying, submitting or sending.
+The plan covers:
+- what will be installed: voice and the agent's tools first, then the rest
+- what will change, including that their login shell becomes Bash, so zsh settings stop applying in new Terminal windows
+- that the agent will click through settings for them once it has its tools
+- what will be quit or removed
+- about 90 minutes, and the sign-ins they'll do.
+
+Say plainly:
+- Agents will use the websites they're signed in to, as them, after the browser import. That includes their bank unless they sign out of it first. Agents still ask before paying, submitting or sending.
 - Anything an agent reads goes to their AI provider.
 
-Then ask round 1:
+Round 1:
 
-1. What should agents call you, and in which language? (Recommend: the name on the computer account, and the language they wrote in.)
-2. Workspace folder. It must be new or empty. (Recommend `~/Workspace`, or `~/Home-Workspace` if that already exists.)
-3. Default provider: the plan they already pay for. If there are several, the one they use most. The others are set up too.
-4. Which agent apps to quit and take out of startup. (Recommend: every separate agent app found. Uninstalling is a separate yes in step 6.)
-5. Link WhatsApp? wacli isn't an official WhatsApp app, so there's a small risk to the account. (Recommend yes if they want agents to find and draft messages.)
-6. Phone: iPhone or Android, and set it up now? (Recommend yes.)
-7. A terminal on the phone over SSH? (Recommend no, unless they want one.)
-8. What time should the short daily intro come? It must be a time the computer is usually on and open. (Recommend 10:00.)
+1. What should agents call you, and in which language? (Recommend: the name on the computer account, and the language they wrote or spoke in.)
+2. Workspace folder. It must be new or empty. (Recommend `~/Workspace`; if that exists with files in it, `~/Home-Workspace`.)
+3. Default provider: the plan they already pay for. If there are several, the one they use most.
+4. Which agent apps to quit and take out of startup. (Recommend: every separate agent app `look` found. Removing each one is a separate yes in step 7.)
+5. Link WhatsApp? wacli isn't an official WhatsApp app, so there's a small risk to the account. (Recommend yes if they use WhatsApp often, no if rarely.)
+6. Sign out of the bank, and anything else sensitive, in the old browser before the import? (Recommend yes. They sign in again in T3 when they need it.)
+7. Let T3 read Messages? This needs Full Disk Access for T3, meaning T3 can read every file. (Recommend yes only if they use iMessage daily.)
+8. Phone: iPhone or Android, and set it up now? (Recommend yes.)
+9. A terminal on the phone over SSH? (Recommend no, unless they want one.)
+10. What time should the short daily intro come? It must be a time the computer is usually on and open. (Recommend 10:00.)
+11. Light, dark, or follow the system? (Recommend system.)
+12. Turn off "use my data to improve models" at the provider? (Recommend yes.)
 
 **Check:** every question has an answer, they said yes to the plan, and the answers are in `SEED/progress.md`.
 
-## 2. Foundation, workspace, then move into T3
+## 2. Voice and the agent's tools, first
 
-1. **Install the foundation.** Lines marked "paste" are for them to paste into Terminal (see "Passwords").
+1. **Homebrew.** Run `bash SEED/seed.sh voice`.
+   - If Homebrew is missing, it prints a `NEEDS-PERSON` line. They paste it into Terminal and type their Mac password.
+   - If a "Command Line Developer Tools" window opens, they click Install and wait. This can take 10–30 minutes, so use the wait to explain what comes next.
+   - Then run `voice` again.
+2. **FluidVoice, for dictation outside T3.** T3's own microphone stays the main way to talk to agents. They grant Microphone and Accessibility. Then:
+   - download the default on-device model
+   - set the dictation key to **fn** (hold to talk)
+   - set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**.
 
-| What | Official page | Check |
-|---|---|---|
-| Homebrew (paste) | https://brew.sh, then the two "Next steps" lines it prints, which add Homebrew to the shell's PATH | in a new Terminal window, `brew --version` |
-| Git | `brew install git` | `git --version` |
-| Node.js, LTS | `brew install node` | `node --version` is 22 or newer |
-| Python 3 | `brew install python` | `python3 --version` is 3.10 or newer |
-| Bash, current, as the login shell (paste) | `brew install bash`; add `$(brew --prefix)/bin/bash` to `/etc/shells`; `chsh -s $(brew --prefix)/bin/bash` | a new Terminal window's `echo $SHELL` ends in the Homebrew bash, and `bash --version` is 5 or newer |
-| T3 Code desktop | https://t3.codes, or `brew install --cask t3-code` | T3 opens. After its first launch, `t3 --version` works |
+   Check: holding fn and speaking types into a note. From now on, they can answer by voice.
+3. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
+   - They grant the CUA driver Accessibility and Screen Recording when macOS asks.
+   - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.
+   - Check: `cua-driver doctor` passes; `ardia --version` works; Ardia reads `https://example.com` in a background tab and gets "Example Domain".
 
-   Then make the Bash startup files carry Homebrew's PATH: `~/.bash_profile` runs `eval "$(/opt/homebrew/bin/brew shellenv)"` (`/usr/local/bin/brew` on Intel) and then sources `~/.bashrc`.
+From here, do the clicking yourself (see "Do the clicking yourself").
 
-2. **Create the workspace.** The chosen folder (`HOME_REPO`) must be new or empty. If it isn't, ask for another name.
-   - Copy everything in `SEED/home/`, hidden files included: `cp -R SEED/home/. HOME_REPO`.
-   - In every file there, replace `{Name}`, `{Language}` and `{Workspace}` (the folder's full path) with the answers from round 1.
-   - Run `git init` and set a repository-local `user.name` (their name) and `user.email` (`home@localhost`).
-   - Move the record into `HOME_REPO/Handbook/setup-<date>.md` with `Status: in progress` at the top.
-   - Commit: "Start the workspace".
-3. **Let T3's Welcome page finish.** It installs and checks a provider, offers the phone step (skip it for now; step 5 does it), and imports existing projects and chats. T3 imports Claude Code, Codex and Pi sessions from the last 30 days, without attachments. Say so: chats from other apps aren't imported.
+## 3. Foundation, workspace, then move into T3
 
-   Sign in to the default provider there. Add any other provider they pay for from T3's model picker, using its official page:
+1. `bash SEED/seed.sh foundation`. It installs Git, Node, Python, Bash and T3 Code with Homebrew. It prints two `NEEDS-PERSON` lines that make Bash the login shell; they paste those.
+2. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there.
+3. If `look` said a provider's command comes from inside an app (for example `codex` inside the Codex app), run `bash SEED/seed.sh provider codex` (or `claude`) now. Then removing the app later doesn't break T3.
+4. `bash SEED/seed.sh workspace <folder> "<name>" "<language>"`. It copies the workspace, fills in the placeholders, creates `Files/` and makes the first commit. Then move the record to `<folder>/Handbook/setup-<date>.md` with `Status: in progress` on its first line, and commit.
+5. **T3's Welcome page.** Open T3 Code and go through it with them:
+   - choose **Skip for now** at T3 Connect
+   - choose **Set up** next to the default provider; the sign-in is theirs. Claude Code installs from there; others are under **Add more agents**, or in Settings → Providers.
+   - skip the phone step (step 6 does it)
+   - accept the import of existing projects and chats.
 
-| Provider | Official page |
-|---|---|
-| Claude Code | https://code.claude.com/docs |
-| Codex | https://developers.openai.com/codex |
-| Antigravity | https://antigravity.google |
-| OpenCode | https://opencode.ai |
-| Pi | https://github.com/badlogic/pi-mono |
+   Tell them: T3 imports Claude Code, Codex and Pi chats from the last 30 days, and chats from other apps stay where they are.
+6. **Move into T3.** Run `t3 project add <folder> --title Home`, then:
 
-   Don't add OpenRouter or any pay-per-use API key unless they ask. If they do, set a spending limit on the provider's site first.
+   ```
+   t3 thread start <folder> "Continue the computer setup: read ~/seed-setup/SETUP.md from step 4, and the record in Handbook/." --title Setup
+   ```
 
-4. **Move into T3.** Run `t3 project add HOME_REPO --title Home`. Then run:
+   Tell them: "Open T3, go to Home, then Setup. I'll carry on there." If you are already a T3 chat in the Home project, just continue. If you're a "No project" T3 chat, settle it (`t3 thread settle <id>`) once the Setup chat has answered.
 
-   `t3 thread start HOME_REPO "Continue the computer setup: read ~/seed-setup/SETUP.md from step 3, and the record in Handbook/."`
+**Check:** T3 shows the Home project and the Setup chat; the provider answers a one-line message there; `git -C <folder> log` shows the first commit.
 
-   Give it the title "Setup", and tell them: "Open T3, go to Home, then Setup. I'll carry on there." If you are already a T3 thread in the Home project, just continue.
+## 4. The rest of the tools, and the sign-ins
 
-**Check:** T3 shows the Home project and the Setup chat; the default provider answers a one-line message there; `git -C HOME_REPO log` shows the first commit.
+`bash SEED/seed.sh tools` (add `--no-whatsapp` if round 1 said no). It installs gwscli (Google's own tool for Gmail, Calendar and Drive), wacli, remindctl, imsg, memo, Tailscale and tldraw office. It skips whatever step 2 already installed. Every line should be `PASS`.
 
-## 3. Tools and sign-ins
+Then, in order:
 
-Install all of these now, even ones they won't use for weeks. Skip only what round 1 ruled out, and the rows marked **Mac** on any other computer. Then do the sign-ins as one batch.
-
-| Tool | Its job | Official page | Check |
-|---|---|---|---|
-| gwscli | Gmail, Calendar, Drive, Docs, Sheets: Google's own command line, which agents must use for Google from 1 February 2027 | https://developers.google.com/workspace/guides/workspace-cli | `gwscli version` |
-| wacli | WhatsApp search, read, send | https://github.com/openclaw/wacli | `wacli --version` |
-| remindctl (**Mac**) | Apple Reminders | https://github.com/openclaw/remindctl | `remindctl status` shows access granted |
-| memo (**Mac**) | Apple Notes | https://github.com/antoniorodr/memo | `memo notes` lists their notes |
-| imsg (**Mac**) | Messages (iMessage and SMS) | https://github.com/openclaw/imsg | `imsg chats --limit 1 --json` returns a chat |
-| Ardia + its Command Line plugin | a second browser agents can drive, for sites T3's browser can't handle | https://ardia.dev | `ardia --version`; reading `https://example.com` in a background tab returns "Example Domain" |
-| CUA driver | agents can operate desktop apps | https://cua.ai/docs/cua-driver | it lists the open windows |
-| tldraw office | a whiteboard for diagrams, plans and sketches, which agents can draw on | https://office.tldraw.com | it opens, and its agent skill appears in a new chat's skill list |
-| Tailscale | private network between their devices | https://tailscale.com/download | `tailscale status` shows this computer |
-| FluidVoice | dictation in every app, on this computer | https://www.fluidvoice.com | holding **fn** and speaking types text into a note |
-
-Sign-ins and permissions, in this order:
-
-1. **Google, with gwscli.**
-   - Follow its guide: a Personal-mode **Desktop** client in Google Cloud, with "Use this client for an AI-powered agent" left on. This is one Google page with no consent-screen setup.
-   - Run `gwscli auth setup`, then `gwscli auth login --bundle=readonly`.
-   - Add `export GWSCLI_TELEMETRY_ENABLED=0` to `~/.bashrc`.
-   - Once gwscli has stored the downloaded client file, delete it from Downloads (setup created it, and it's a key).
-   - Check: gwscli lists today's calendar events and one recent email subject.
-   - Agents start with read-only access, enforced by Google. When a task needs to change something (a draft, a Drive tidy), the agent asks first, then signs in again with the bundle that task needs (`gwscli auth --help`).
-   - **Their provider's own Google connector, too.** If the default provider offers one, connect it as well, because it's one click and works inside that provider. For example: Claude's Gmail, Calendar and Drive connectors in claude.ai settings, ChatGPT's Gmail and Drive apps for Codex, or Antigravity's Google plugins. gwscli stays the route every provider shares, including Pi.
-2. **WhatsApp, with wacli** (if round 1 said yes).
-   - On the phone: WhatsApp → Linked devices → Link a device, then scan the QR code wacli shows. Wait for the first sync.
-   - Keep the copy current with a LaunchAgent: `~/Library/LaunchAgents/local.wacli-sync.plist` runs `wacli sync --follow` at login with `WACLI_READONLY=0` for that process only.
-   - Add `export WACLI_READONLY=1` to `~/.bashrc`, so agents read by default and send only with `WACLI_READONLY=0` after a yes.
-   - Check: `launchctl list | grep wacli-sync`, and `wacli --json chats list --limit 1`.
-3. **T3 becomes the browser.**
-   - In System Settings → Desktop & Dock → Default web browser, choose **T3 Code**. Links now open in T3's Browser panel.
-   - Ask them to quit their old browser. Then, in T3 Settings → Browser → Browser profiles → **Add profile** → **Import from**, import that browser's profile and approve any keychain prompt. Safari needs Full Disk Access for T3 during the import: grant it, reopen T3 if macOS asks, and revoke it afterwards (unless step 3.9 keeps it).
+1. **Google, with gwscli.** Follow Google's agent setup guide: https://developers.google.com/static/workspace/guides/workspace-cli-agent-setup.md.txt.
+   - Use Ardia, where they're signed in to Google, to work through the Google Cloud console yourself: create a Personal-mode **Desktop** client, and leave "Use this client for an AI-powered agent" on. Google's consent and "Allow" screens are theirs to click.
+   - Run `gwscli auth setup --oauth_client_file=<downloaded file>`, then `gwscli auth login --bundle=readonly`. Delete the downloaded client file afterwards, as the guide does.
+   - Check: `gwscli auth status` shows them signed in, and `gwscli calendar list_events` and `gwscli gmail search_threads` return results. Use `--help` for the flags.
+   - Agents start read-only, enforced by Google. When a task needs to change something, the agent asks, then runs `gwscli auth login "<command>"` for just that command.
+   - Also connect the default provider's own Google connector, if it has one: Claude's Gmail, Calendar and Drive connectors in claude.ai settings, ChatGPT's Gmail and Drive apps for Codex, or Antigravity's Google plugins.
+2. **WhatsApp** (if round 1 said yes).
+   - Run `wacli auth`. They scan the QR code it shows: on the phone, WhatsApp → Linked devices → Link a device. Wait for the first sync.
+   - Run `bash SEED/seed.sh wacli-sync`, which keeps it current in the background.
+   - Check: `wacli --json chats list --limit 1`.
+3. **T3 becomes the browser.** Use the CUA driver:
+   - System Settings → Desktop & Dock → Default web browser → **T3 Code**. Their confirmation click, if macOS asks, is theirs.
+   - Quit the old browser.
+   - In T3 Settings → Browser → Browser profiles → **Add profile** → **Import from** that browser. The keychain prompt is theirs to approve.
+   - Safari needs Full Disk Access for T3 during the import. That's a permission they grant, and they revoke it afterwards unless round 1 kept it for Messages.
    - Turn on Settings → Browser → **Agent browser access**.
-   - Some sites ask for one more sign-in after an import. Do those now, together.
-   - Check: an agent opens a site they're signed in to (their webmail, for example) in T3's Browser panel and sees them signed in.
-4. **Ardia:** import the same old browser profile, and install the Command Line plugin from Ardia's settings. It isn't the default; it's there for sites and tasks T3's browser can't handle.
-5. **CUA driver:** grant Accessibility and Screen Recording in System Settings → Privacy & Security when macOS asks.
-6. **Tailscale:** sign in. In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS certificates. T3 needs both for its private phone route.
-7. **FluidVoice:** grant Microphone and Accessibility, download the default on-device model, and set the dictation key to **fn** (hold to talk). In System Settings → Keyboard, set "Press 🌐 key to" → **Do Nothing**, so fn doesn't also open emoji or Apple's dictation.
-8. **tldraw office:** open it once and accept its offer to install its agent skills, if it makes one.
-9. **Reminders, Notes, Messages (Mac only):**
-   - Run `remindctl authorize`, and run `memo notes` once so macOS asks for Automation access to Notes.
-   - `imsg` reads the Messages database, which needs **Full Disk Access** for T3, meaning T3 can read every file. Ask about this on its own, and recommend yes only if they use iMessage often. Without it, leave `imsg` installed and unused, and say so in the Handbook.
-10. **Privacy:** open the default provider's privacy or data-controls page and turn off "use my data to improve models", if they agree (recommend yes).
+   - Some sites ask for one more sign-in after an import; do those together.
+   - Check: open their webmail in T3's Browser panel and see them signed in.
+4. **Tailscale.** They sign in. Then, in Ardia, open the Tailscale admin console's DNS page and turn on MagicDNS and HTTPS certificates. Check: `tailscale status` shows this computer.
+5. **tldraw office.** Open it once, and accept if it offers to install its agent skills.
+6. **Reminders, Notes, Messages.**
+   - Run `remindctl authorize` and `memo notes`; they click Allow on each prompt.
+   - If round 1 said yes to Messages, they turn on T3 Code in System Settings → Privacy & Security → Full Disk Access. Check: `imsg chats --limit 1 --json`.
+   - If round 1 said no, `imsg` stays unused; say so in the Handbook.
+7. **Privacy.** If round 1 said yes, turn off model training on the provider's privacy or data-controls page in Ardia or T3's Browser.
 
-**Check:** every tool's check in the table passes. Write the results into the setup record.
+**Check:** every check above passes. Write the results into the setup record.
 
-## 4. Move in
+## 5. Move in
 
-1. **One set of house rules for every provider.**
-   - If any of the global instruction files from step 1 already has content, move it into `HOME_REPO/Archive/before-setup/`, keeping its path, for example `Archive/before-setup/.codex/AGENTS.md`.
-   - Fold anything worth keeping into `HOME_REPO/Agents/AGENTS.md` under a heading "Kept from before", and show them the result.
-   - Then symlink each of these to `HOME_REPO/Agents/AGENTS.md`, creating parent folders as needed:
-     - `~/.claude/CLAUDE.md`
-     - `~/.codex/AGENTS.md`
-     - `~/.config/opencode/AGENTS.md`
-     - `~/.gemini/AGENTS.md`
-     - `~/.pi/agent/AGENTS.md`
-
-   Check: each link resolves, and a new chat on the default provider can quote the first heading of the rules.
-2. **One set of skills.** For each folder in `HOME_REPO/Agents/skills/`, symlink it into `~/.claude/skills/`, `~/.agents/skills/` and `~/.gemini/config/skills/`. Leave other skills already in those folders untouched. You may need T3's "Restart agent session". Check: a new chat lists these skills:
-   - `guide`
-   - `catch-me-up`
-   - `show-it`
-   - `interview-me`
-3. **Tools are reachable from T3.** T3 starts agents from its own environment, so check from a new T3 chat, not from Terminal:
-   - `command -v gwscli wacli ardia python3` finds each tool (on a Mac, also `remindctl memo imsg`)
-   - `echo $WACLI_READONLY` prints `1`
-
-   If not, add the folders to T3's provider environment (Settings → Providers → the provider → Environment) and check again.
-4. **Their projects.** Register each project folder from step 1 in T3, where it is (`t3 project add <path>`). Skip any that the Welcome import already added. Don't add or change files inside them.
-5. **T3 settings.** These names are as of T3 0.1.18. If one has moved, search Settings for it. Where a T3 tool exists, use it. Otherwise guide them through Settings with the exact path.
+1. `bash SEED/seed.sh link <folder>`. It links the house rules into every provider's global instructions file, and the skills (`guide`, `catch-me-up`, `show-it`, `interview-me`) into every skills folder.
+   - For each `ARCHIVED` line, read the archived file. Fold anything worth keeping into `<folder>/Agents/AGENTS.md` under "Kept from before", show them, and commit.
+   - A `FAIL` about an existing skill means one of theirs has the same name. Ask before changing anything.
+2. **From a new T3 chat** (T3 starts agents from its own environment, not Terminal's):
+   - Run `bash ~/seed-setup/seed.sh check <folder>` (add `--no-whatsapp` if needed).
+   - Run `echo $WACLI_READONLY`, which should print `1`.
+   - If a tool or the variable is missing there, add it in Settings → Providers → the provider → Environment, and check again.
+3. **Their projects.** Register each project `look` found, where it is: `t3 project add <path>`. Skip any the import already added. Don't change anything inside them.
+4. **T3 settings.** These names are as of T3 0.1.18; if one has moved, search Settings for it. Use a T3 tool where one exists, and the CUA driver for the rest.
 
 | Setting | Value |
 |---|---|
@@ -190,74 +182,75 @@ Sign-ins and permissions, in this order:
 | Settings → Threads | auto-settle on |
 | Settings → General | Working section on |
 | Notifications | only when a thread needs them |
-| Settings → Voice → Transcribe with | this computer, with a downloaded model; **Clean up transcripts** off |
-| Appearance | their choice of light, dark or system (`t3_theme_set`) |
-| macOS Login Items | T3 Code opens at login |
-| Staying awake (paste) | `sudo pmset -c sleep 0`, so on the charger the computer doesn't sleep. Tell them the phone and the intro need the computer on with the lid open |
+| Settings → Voice → Transcribe with | this computer (set in step 1; check it's still so); **Clean up transcripts** off |
+| Appearance | their round-1 answer (`t3_theme_set`) |
+| System Settings → General → Login Items | add T3 Code |
+| Staying awake (they paste) | `sudo pmset -c sleep 0`. On the charger, the computer doesn't sleep. The phone and the intro need it on with the lid open |
 
-6. **The Board button.** `HOME_REPO/t3.json` defines a **Board** action that runs `python3 Board/board.py` and opens it in T3's Browser panel. Check: run Board from the Home project's actions; the board opens in the Browser panel and shows four columns.
-7. **Commit:** "Set up rules, skills and T3".
+5. **The Board.** In the Home project, run the **Board** action from the chat's actions menu. Check: the board opens in T3's Browser panel with four columns: Needs you, Doing, Later and Done.
+6. Commit: "Set up rules, skills and T3".
 
-## 5. Phone
+## 6. Phone
 
-1. Install **T3 Code** from the App Store or Google Play.
-   - On the computer, turn on Settings → Sharing & access → **T3 Connect** and sign in. Sign in to the same account on the phone.
-   - Turn on **Require approval for new devices**, then approve the phone.
-2. Install **Tailscale** on the phone and sign in to the same account. On the computer, turn on Settings → Sharing & access → **Tailscale HTTPS**. T3 then prefers this private route when it can reach it.
+1. They install **T3 Code** from the App Store or Google Play.
+   - On the computer, turn on Settings → Sharing & access → **T3 Connect** and sign in.
+   - They sign in to the same account on the phone.
+   - Turn on **Require approval for new devices**, and they approve the phone.
+2. They install **Tailscale** on the phone and sign in to the same account. On the computer, turn on Settings → Sharing & access → **Tailscale HTTPS**.
 3. **Notifications.**
    - On the computer, turn on **Publish agent activity**.
-   - On the phone, turn on **Device Notifications** in T3's settings and allow them when the phone asks.
-   - Set them to only fire when a thread needs them.
-4. **Only if they said yes to SSH:** turn on System Settings → General → Sharing → Remote Login, for their user only. Install an SSH app on the phone (for example Termius) and connect to the computer's Tailscale name.
+   - On the phone, they turn on **Device Notifications** in T3's settings and allow them.
+   - Set both to fire only when a thread needs them.
+4. **Only if round 1 said yes to SSH:**
+   - Turn on System Settings → General → Sharing → Remote Login, with "Only these users" set to their user.
+   - They install an SSH app on the phone (for example Termius) and connect to the computer's Tailscale name.
+   - Tell them any device on their tailnet can now reach the computer.
 
-**Check:**
-- From the phone, send "hello" to a new chat in Home and see the reply.
-- From the computer, start a chat that asks them a yes-or-no question. The phone shows a notification for it.
+**Check:** from the phone, they send "hello" to a new chat in Home and see the reply. From the computer, start a chat that asks them a yes-or-no question; the phone shows a notification.
 
-## 6. Clean up the old apps
+## 7. Clean up the old apps
 
-For each agent app they chose in round 1:
+Run `bash SEED/seed.sh apps`. Then, for each app chosen in round 1:
 
-1. **Say what happens to its chats.** Claude Code, Codex and Pi sessions from the last 30 days are in T3. Chats from the Claude, ChatGPT and Gemini apps live in those online accounts and stay there. Chats in Cursor, Windsurf, Antigravity, OpenCode or Copilot stay inside that app. If they want those, export them first, using the app's own export.
-2. **Make sure T3 still has what it needs.** If the app is also where a command-line tool came from, such as `codex` or `claude`, install the tool separately first and check that `command -v <tool>` works.
-3. Quit the app and remove it from System Settings → General → Login Items.
-4. **Uninstall only after a yes for that app.** Move it to the Trash; don't empty the Trash, so it can still be put back. Leave its settings and data folders alone.
+1. **Say what happens to its chats.**
+   - Claude Code, Codex and Pi chats from the last 30 days are in T3.
+   - Chats in the Claude, ChatGPT and Gemini apps stay in those online accounts.
+   - Chats in Cursor, Windsurf, Antigravity, OpenCode or Copilot stay inside that app. If they want those, export them first.
+2. `bash SEED/seed.sh quit-app "<App>"`. It quits the app and takes it out of Login Items.
+3. **Only after a yes for that one app:** `bash SEED/seed.sh trash-app "<App>" --confirmed`. It moves the app to the Trash, without emptying it, and leaves its data alone. It refuses if a provider's command still lives inside that app; run `seed.sh provider …` first.
 
-**Check:** none of the chosen apps is running or opens at login, and T3's providers are still ready.
+**Check:** `seed.sh apps` shows none of the chosen apps running or at login, and T3's providers are still ready.
 
-## 7. Check and write it down
+## 8. Check and write it down
 
-1. Run every check from steps 2 to 6 again and note each result in the setup record.
-2. Fill in `HOME_REPO/Handbook/README.md`. For every tool installed, record:
-   - what it's for and how to start using it
-   - how it was installed
-   - how to check it works
-   - how to fix it
-   - how to remove it.
-
-   Record accounts by where they're signed in, never by password. Add where things live: the workspace, projects, Files, the phone, Tailscale, the wacli LaunchAgent.
+1. From a T3 chat, run `bash ~/seed-setup/seed.sh check <folder>`. Every line should be `PASS`, apart from tools round 1 ruled out. Note the result in the setup record.
+2. Fill in `<folder>/Handbook/README.md`:
+   - For every installed tool: what it's for, how to start using it, how it was installed (the Homebrew formula or cask, or the official installer, from `seed.sh`), how to check it, how to fix it, how to remove it.
+   - Accounts: where each is signed in, never a password.
+   - Where things live: the workspace, projects, Files, the phone, Tailscale, the wacli background sync (`local.wacli-sync`), and the shell startup block.
 3. Commit: "Record the setup".
 
-**Check:** the Handbook names every tool from step 3 with a working check, and `git status` is clean.
+**Check:** the Handbook names every tool with a working check, and `git status` is clean.
 
-## 8. Hand over
+## 9. Hand over
 
-1. **The Intro chat and its schedule.** Run:
+1. **The Intro chat.** Run:
 
-   `t3 thread start HOME_REPO "Use the guide skill, intro set-up step. The daily time is <time from round 1>."`
+   ```
+   t3 thread start <folder> "Use the guide skill, intro set-up step. The daily time is <time from round 1>." --title Intro
+   ```
 
-   Title it "Intro". That chat creates its own schedule, bound to itself (the guide skill says how), and writes the schedule's id at the top of `Handbook/intro.md`. Check: Settings → Scheduled tasks shows "Intro", with its next run, posting to the Intro chat.
-2. **The Welcome chat.** Run `t3 thread start HOME_REPO "Use the guide skill, welcome step."` with the title "Welcome".
+   That chat creates its own schedule, bound to itself, and commits the schedule's id in `Handbook/intro.md`. Check: Settings → Scheduled tasks shows "Intro" with its next run, posting to the Intro chat.
+2. **The Welcome chat.** Run `t3 thread start <folder> "Use the guide skill, welcome step." --title Welcome`.
 3. **Leave nothing of Seed.**
-   - If T3 registered `~/seed-setup` as a project, remove it (`t3 project remove`).
-   - Set the record's status line to `Status: done`, and commit.
-   - Delete `~/seed-setup`.
-   - Check: `grep -ril seed HOME_REPO --exclude-dir=.git` lists nothing outside `Handbook/setup-*.md`, and no T3 project points at `~/seed-setup`.
+   - If `t3 project list` shows `~/seed-setup`, remove it with `t3 project remove`.
+   - Set the record's first line to `Status: done`, and commit.
+   - Run `bash ~/seed-setup/seed.sh finish <folder>`. It checks three things: nothing in the workspace points back to setup (apart from the record), no T3 project points at `~/seed-setup`, and the workspace is committed. Then it deletes `~/seed-setup`.
 4. **The last message in this chat:**
    - what's set up, in five lines or fewer
-   - where things are (the Home project, the Board button, Help.html)
+   - where things are: the Home project, the Board action, `Help.html`
    - one next step: "Open the Welcome chat."
 
-   Then settle this Setup chat.
+   Then settle this chat: `t3 thread settle <this chat's id>`.
 
 **Check:** the Welcome and Intro chats exist; the Intro schedule shows its next run; `~/seed-setup` is gone; the workspace's `git status` is clean.

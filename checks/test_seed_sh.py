@@ -1,0 +1,202 @@
+"""Tests for seed.sh on a pretend Mac: stand-in brew, osascript, launchctl and sw_vers; real git and perl."""
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def executable(path: Path, body: str) -> None:
+    path.write_text("#!/usr/bin/env bash\n" + body, encoding="utf-8")
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+
+class SeedScriptTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.log = self.tmp / "calls.log"
+        # The setup copy, as start.sh would leave it.
+        self.seed = self.home / "seed-setup"
+        subprocess.run(["cp", "-R", str(REPO) + "/.", str(self.seed)], check=True)
+        subprocess.run(["rm", "-rf", str(self.seed / ".git"), str(self.seed / "design")], check=True)
+        log = self.log
+        executable(self.bin / "uname", 'if [ "$1" = -s ]; then echo "${FAKE_OS:-Darwin}"; else echo arm64; fi\n')
+        executable(self.bin / "sw_vers", 'echo 15.2\n')
+        executable(self.bin / "xcode-select", 'exit 0\n')
+        executable(self.bin / "brew", f'echo "brew $*" >> "{log}"\n'
+                   'case "$1" in shellenv) echo "true";; --prefix) echo "$HOME/brew";; esac\n')
+        executable(self.bin / "osascript", f'echo "osascript $*" >> "{log}"\n'
+                   'p="$(printf \'%s\' "$*" | sed -n \'s/.*Finder.*POSIX file "\\(.*\\)".*/\\1/p\')"\n'
+                   '[ -n "$p" ] && rm -rf "$p"\nexit 0\n')
+        executable(self.bin / "launchctl", f'echo "launchctl $*" >> "{log}"\n')
+
+    def run_seed(self, *args, **env):
+        environment = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "SHELL": "/bin/zsh",
+                       "GIT_CONFIG_NOSYSTEM": "1"}
+        environment.update(env)
+        return subprocess.run(["bash", str(self.seed / "seed.sh"), *args], capture_output=True, text=True,
+                              env=environment, cwd=str(self.home), timeout=60)
+
+    def calls(self):
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    # --- workspace
+
+    def test_workspace_is_created_filled_and_committed(self):
+        ws = self.home / "Workspace"
+        result = self.run_seed("workspace", str(ws), "Sam", "English")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        rules = (ws / "Agents" / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Sam's computer", rules)
+        self.assertIn(f"The workspace is `{ws}`", rules)
+        self.assertNotIn("{Name}", (ws / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertTrue((ws / "Files").is_dir())
+        self.assertFalse((ws / "Board" / "__pycache__").exists())
+        log = subprocess.run(["git", "-C", str(ws), "log", "--oneline"], capture_output=True, text=True).stdout
+        self.assertIn("Start the workspace", log)
+
+    def test_workspace_refuses_a_folder_with_files(self):
+        ws = self.home / "Workspace"
+        (ws / "old-stuff").mkdir(parents=True)
+        result = self.run_seed("workspace", str(ws), "Ana", "English")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("already has files", result.stderr)
+        self.assertEqual([p.name for p in ws.iterdir()], ["old-stuff"])
+
+    # --- shell files
+
+    def test_shell_env_keeps_existing_lines_and_writes_one_block(self):
+        (self.home / ".bash_profile").write_text("export MINE=1\n", encoding="utf-8")
+        self.run_seed("shell-env")
+        result = self.run_seed("shell-env")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        profile = (self.home / ".bash_profile").read_text(encoding="utf-8")
+        self.assertIn("export MINE=1", profile)
+        self.assertEqual(profile.count(">>> computer setup >>>"), 1)
+        self.assertEqual(profile.count(". ~/.bashrc"), 1)
+        bashrc = (self.home / ".bashrc").read_text(encoding="utf-8")
+        self.assertIn("export WACLI_READONLY=1", bashrc)
+        self.assertNotIn("seed", (profile + bashrc).lower())
+
+    # --- links
+
+    def test_link_archives_old_rules_with_their_path_and_links_everything(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Ana", "English")
+        (self.home / ".codex").mkdir()
+        (self.home / ".codex" / "AGENTS.md").write_text("I like short answers.\n", encoding="utf-8")
+        result = self.run_seed("link", str(ws))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("ARCHIVED  ~/.codex/AGENTS.md", result.stdout)
+        archived = ws / "Archive" / "before-setup" / ".codex" / "AGENTS.md"
+        self.assertEqual(archived.read_text(encoding="utf-8"), "I like short answers.\n")
+        for target in (".claude/CLAUDE.md", ".codex/AGENTS.md", ".gemini/AGENTS.md", ".pi/agent/AGENTS.md"):
+            self.assertEqual(os.readlink(self.home / target), str(ws / "Agents" / "AGENTS.md"))
+        for root in (".claude/skills", ".agents/skills", ".gemini/config/skills"):
+            self.assertTrue((self.home / root / "guide" / "SKILL.md").is_file())
+        again = self.run_seed("link", str(ws))
+        self.assertIn("already linked", again.stdout)
+        self.assertNotIn("ARCHIVED", again.stdout)
+
+    def test_link_leaves_someone_elses_skill_alone(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Ana", "English")
+        theirs = self.home / ".agents" / "skills" / "guide"
+        theirs.mkdir(parents=True)
+        (theirs / "SKILL.md").write_text("their own\n", encoding="utf-8")
+        result = self.run_seed("link", str(ws))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("isn't ours", result.stdout)
+        self.assertEqual((theirs / "SKILL.md").read_text(encoding="utf-8"), "their own\n")
+
+    # --- apps
+
+    def test_trash_needs_a_yes_and_never_removes_a_command_t3_needs(self):
+        app = self.home / "Applications" / "Codex.app"
+        (app / "Contents" / "Resources").mkdir(parents=True)
+        result = self.run_seed("trash-app", "Codex")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("needs their yes", result.stderr)
+        codex = app / "Contents" / "Resources" / "codex"
+        executable(codex, "echo codex\n")
+        (self.bin / "codex").symlink_to(codex)
+        result = self.run_seed("trash-app", "Codex", "--confirmed")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("provider codex", result.stderr)
+        self.assertTrue(app.exists())
+        (self.bin / "codex").unlink()
+        result = self.run_seed("trash-app", "Codex", "--confirmed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(app.exists())
+        self.assertTrue(any("Finder" in c for c in self.calls()))
+
+    # --- finish
+
+    def test_finish_removes_the_setup_copy_only_when_nothing_points_back(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Sam", "English")
+        (ws / "Handbook" / "setup-2027-01-04.md").write_text("Status: done\nfrom ~/seed-setup\n", encoding="utf-8")
+        (ws / "notes.md").write_text("see ~/seed-setup/SETUP.md\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(ws), "add", "-A"], check=True)
+        subprocess.run(["git", "-C", str(ws), "commit", "-qm", "x"], check=True,
+                       env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"})
+        result = self.run_seed("finish", str(ws))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("notes.md", result.stdout)
+        self.assertTrue(self.seed.exists())
+        (ws / "notes.md").unlink()
+        subprocess.run(["git", "-C", str(ws), "commit", "-qam", "y"], check=True,
+                       env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"})
+        result = self.run_seed("finish", str(ws))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.seed.exists())
+
+    # --- voice and the agent's tools
+
+    def test_voice_then_agent_tools_install_through_homebrew_and_official_installer(self):
+        executable(self.bin / "curl", f'echo "curl $*" >> "{self.log}"\necho "mkdir -p $HOME/.local/bin; touch $HOME/.local/bin/cua-driver; chmod +x $HOME/.local/bin/cua-driver"\n')
+        result = self.run_seed("voice")
+        self.assertIn("brew install --cask fluidvoice", self.calls())
+        result = self.run_seed("agent-tools")
+        made = self.calls()
+        self.assertTrue(any("cua.ai/driver/install.sh" in c for c in made))
+        self.assertIn("brew install --cask ardia", made)
+        self.assertIn("PASS  cua-driver installed", result.stdout)
+
+    # --- other
+
+    def test_check_reports_each_link_and_skill(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Sam", "English")
+        self.run_seed("link", str(ws))
+        result = self.run_seed("check", str(ws), "--no-whatsapp")
+        self.assertIn("PASS  ~/.codex/AGENTS.md linked", result.stdout)
+        self.assertIn("PASS  ~/.agents/skills/interview-me", result.stdout)
+        self.assertIn("PASS  no placeholders left", result.stdout)
+        self.assertIn("FAIL  login shell is Homebrew bash", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_not_a_mac(self):
+        result = self.run_seed("look", FAKE_OS="Linux")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("for macOS", result.stderr)
+
+    def test_missing_homebrew_asks_the_person_to_paste_one_line(self):
+        (self.bin / "brew").unlink()
+        result = self.run_seed("foundation")
+        self.assertEqual(result.returncode, 3)
+        self.assertIn("NEEDS-PERSON", result.stdout)
+        self.assertIn("install.sh", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

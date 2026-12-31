@@ -24,7 +24,7 @@ It installs Homebrew and T3 Code if they're missing, downloads Seed, opens T3 an
 2. On the Welcome page, choose **Set up** next to the AI you pay for. Claude Code installs itself from there. For ChatGPT (Codex), Gemini (Antigravity) and others, choose **Add more agents**. Sign in when it asks.
 3. Choose **Start**, start a new chat with no project, and type the sentence above.
 
-Set aside about 90 minutes and keep your phone nearby. You'll be asked to sign in to a few things, and your agent does the rest.
+Set aside about 90 minutes and keep your phone nearby. You can talk instead of type the whole way through: in T3, use the microphone in the message box. You'll be asked to sign in to a few things, and your agent does the rest.
 
 ## What happens
 
@@ -93,7 +93,7 @@ If you're not on a Mac, your agent will tell you this before starting and ask wh
 
 ## For agents
 
-Read [SETUP.md](SETUP.md) and follow it from the top. The files your agent copies onto your computer are in [home/](home/).
+Read [SETUP.md](SETUP.md) and follow it from the top. [seed.sh](seed.sh) does the mechanical parts (installs, links, checks) so any model can run setup; the files it copies onto your computer are in [home/](home/).
 
 ## License
 
