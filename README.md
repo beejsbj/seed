@@ -10,6 +10,8 @@ Open the AI agent you already use, whether that's Claude Code, Codex or any othe
 
 > Set me up from https://github.com/beejsbj/seed
 
+If that agent isn't T3, it installs T3 Code, opens it and copies that same sentence for you. You sign in to your AI plan there, start a new chat, and paste. The rest happens inside T3.
+
 **No agent yet, on a Mac?** Open the Terminal app, paste this line, and press Return:
 
 ```

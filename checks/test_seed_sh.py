@@ -172,6 +172,19 @@ class SeedScriptTests(unittest.TestCase):
         self.assertIn("brew install --cask ardia", made)
         self.assertIn("PASS  cua-driver installed", result.stdout)
 
+    def test_bootstrap_installs_t3_opens_it_and_hands_over(self):
+        executable(self.bin / "brew", f'echo "brew $*" >> "{self.log}"\n'
+                   'case "$1" in shellenv) echo "true";; --prefix) echo "$HOME/brew";; esac\n'
+                   'if [ "$*" = "install --cask t3-code" ]; then mkdir -p "$HOME/Applications/T3 Code (Beta).app"; fi\n')
+        executable(self.bin / "pbcopy", f'cat > "{self.tmp}/clipboard"\n')
+        executable(self.bin / "open", f'echo "open $*" >> "{self.log}"\n')
+        result = self.run_seed("bootstrap")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("brew install --cask t3-code", self.calls())
+        self.assertIn("open -b com.t3tools.t3code", self.calls())
+        self.assertIn("Set me up from https://github.com/beejsbj/seed", (self.tmp / "clipboard").read_text())
+        self.assertIn("Then stop here", result.stdout)
+
     # --- other
 
     def test_check_reports_each_link_and_skill(self):

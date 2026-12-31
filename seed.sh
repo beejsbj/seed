@@ -4,6 +4,7 @@
 #
 #   bash ~/seed-setup/seed.sh <command> [arguments]
 #
+#   bootstrap                    outside T3: install T3 Code, open it, copy the first message; then stop
 #   look                         read-only survey of this computer
 #   voice                        FluidVoice, so they can talk instead of type (needs Homebrew)
 #   agent-tools                  the CUA driver and Ardia, so the agent can click and browse for them
@@ -40,6 +41,12 @@ note() { printf '      %s\n' "$*"; }
 die()  { printf 'STOP  %s\n' "$*" >&2; exit 2; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+login_shell() {  # the account's login shell; $SHELL stays stale until the next login
+  local s
+  s="$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | awk '{print $2}')"
+  printf '%s' "${s:-${SHELL:-unknown}}"
+}
+
 brew_bin() {
   local b
   for b in "$(command -v brew 2>/dev/null || true)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
@@ -74,6 +81,20 @@ app_path() {  # app_path "T3 Code"  -> first matching .app
   return 1
 }
 
+# --- bootstrap: get into T3 from any other agent ------------------------------------------------
+
+cmd_bootstrap() {
+  need_brew
+  brew_cask "T3 Code" t3-code
+  [ "$FAILS" -eq 0 ] || return 1
+  printf '%s' "Set me up from https://github.com/beejsbj/seed (it is already downloaded to ~/seed-setup)." | pbcopy
+  open -b com.t3tools.t3code 2>/dev/null || open "$(app_path "T3 Code")"
+  pass "T3 Code is open, and the first message is on the clipboard"
+  printf 'NEEDS-PERSON  In T3: choose Skip for now at T3 Connect; choose Set up next to your AI plan and sign in;\n'
+  printf '      choose Start; start a new chat with no project; paste with Command-V and press Return.\n'
+  note "Then stop here. The setup carries on inside T3, from step 1."
+}
+
 # --- look ------------------------------------------------------------------------------
 
 cmd_look() {
@@ -84,7 +105,7 @@ cmd_look() {
   for c in brew git node python3 bash t3 claude codex gwscli wacli; do
     if have "$c"; then echo "$c: $(command -v "$c")"; else echo "$c: missing"; fi
   done
-  echo "login shell: ${SHELL:-unknown}"
+  echo "login shell: $(login_shell)"
   if app_path "T3 Code" >/dev/null; then echo "T3 Code app: $(app_path "T3 Code")"; else echo "T3 Code app: missing"; fi
   echo "agent apps:"
   cmd_apps | sed 's/^/  /'
@@ -148,7 +169,7 @@ cmd_foundation() {
   local bash_path; bash_path="$("$BREW" --prefix)/bin/bash"
   [ -x "$bash_path" ] && pass "Homebrew bash present" || { "$BREW" install bash >/dev/null && pass "bash installed" || fail "bash: brew install bash failed"; }
   brew_cask "T3 Code" t3-code
-  if [ "${SHELL:-}" != "$bash_path" ]; then
+  if [ "$(login_shell)" != "$bash_path" ]; then
     printf 'NEEDS-PERSON  Bash as the login shell. Ask them to paste these two lines into Terminal (Mac password):\n'
     grep -qx "$bash_path" /etc/shells 2>/dev/null || printf '      echo %s | sudo tee -a /etc/shells\n' "$bash_path"
     printf '      chsh -s %s\n' "$bash_path"
@@ -163,7 +184,11 @@ cmd_provider() {
             else "$BREW" install --cask claude-code >/dev/null && have claude && pass "claude installed" || fail "claude: brew install --cask claude-code failed"; fi ;;
     codex)  local real; real="$(command -v codex 2>/dev/null || true)"
             if [ -n "$real" ] && ! readlink_f "$real" | grep -q '\.app/'; then pass "codex already standalone: $real"
-            else "$BREW" install --cask codex >/dev/null && pass "codex installed (standalone)" || fail "codex: brew install --cask codex failed"; fi ;;
+            else "$BREW" install --cask codex >/dev/null || fail "codex: brew install --cask codex failed"
+              hash -r; real="$(command -v codex 2>/dev/null || true)"
+              if [ -n "$real" ] && ! readlink_f "$real" | grep -q '\.app/'; then pass "codex installed (standalone): $real"
+              else fail "codex still comes from inside an app ($real). Install it from https://developers.openai.com/codex instead."; fi
+            fi ;;
     *) die "provider claude|codex. For others, follow the provider's official page (SETUP.md step 2)." ;;
   esac
   [ "$FAILS" -eq 0 ]
@@ -244,7 +269,7 @@ cmd_workspace() {
 
 curl_install() {  # curl_install <command> <script url>
   if have "$1" || [ -x "$HOME/.local/bin/$1" ]; then pass "$1 already installed"; return 0; fi
-  /bin/bash -c "$(curl -fsSL "$2")" >/dev/null 2>&1
+  /bin/bash -c "$(curl -fsSL "$2")"
   { have "$1" || [ -x "$HOME/.local/bin/$1" ]; } && pass "$1 installed" || fail "$1: installer from $2 failed"
 }
 
@@ -384,7 +409,7 @@ cmd_check() {
   check_cmd "git" git --version
   if have node && version_at_least "$(node --version)" 22 0; then pass "node $(node --version)"; else fail "node 22 or newer"; fi
   if have python3 && version_at_least "$(python3 --version 2>&1)" 3 10; then pass "$(python3 --version 2>&1)"; else fail "python 3.10 or newer"; fi
-  case "${SHELL:-}" in */homebrew/bin/bash|/usr/local/bin/bash) pass "login shell is Homebrew bash" ;; *) fail "login shell is Homebrew bash (now ${SHELL:-unknown})" ;; esac
+  case "$(login_shell)" in */homebrew/bin/bash|/usr/local/bin/bash) pass "login shell is Homebrew bash" ;; *) fail "login shell is Homebrew bash (now $(login_shell))" ;; esac
   app_path "T3 Code" >/dev/null && pass "T3 Code app" || fail "T3 Code app"
   check_cmd "t3 command" t3 --version
   grep -q "$BEGIN_MARK" "$HOME/.bash_profile" 2>/dev/null && pass "shell startup block" || fail "shell startup block (run shell-env)"
@@ -443,6 +468,7 @@ cmd_finish() {
 [ "$(uname -s)" = "Darwin" ] || die "seed.sh is for macOS. On other systems, follow SETUP.md's steps by hand."
 command="${1:-}"; shift || true
 case "$command" in
+  bootstrap) cmd_bootstrap ;;
   look) cmd_look ;;
   voice) cmd_voice ;;
   agent-tools) cmd_agent_tools ;;
@@ -458,5 +484,5 @@ case "$command" in
   trash-app) cmd_trash_app "$@" ;;
   check) cmd_check "$@" ;;
   finish) cmd_finish "$@" ;;
-  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
