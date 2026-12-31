@@ -1,0 +1,2 @@
+# Exemptions for the privacy scan. One per line:  <rule|*> <path-glob> [literal]
+# Everything here is published with the repo, so list only what is meant to be public.

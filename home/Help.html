@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help</title>
+<style>
+  :root { --bg:#f7f7f5; --fg:#1d1d1b; --muted:#6b6b66; --card:#fff; --line:#e3e3de; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ececea; --muted:#9d9d97; --card:#1f1f1d; --line:#33332f; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width:680px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:28px 0 8px; }
+  p, li { margin:6px 0; }
+  .muted { color:var(--muted); }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  code { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:1px 5px; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Help</h1>
+<p class="muted">For when T3 Code itself won't open. Everything else: ask your agent in T3.</p>
+
+<h2>1. Try these first</h2>
+<ol>
+  <li>Quit T3 Code completely (on a Mac: <strong>⌘Q</strong>), then open it again.</li>
+  <li>Restart the computer.</li>
+  <li>Check that you're online. T3 needs the internet to reach your AI provider.</li>
+</ol>
+
+<h2>2. If T3 opens but agents don't answer</h2>
+<ul>
+  <li>Your AI plan may be out of usage for now. T3 shows the limit and when it resets. Wait, or switch to another provider in the chat's model picker.</li>
+  <li>Your provider may have signed you out. T3's Settings → Providers shows each one; sign in again there.</li>
+</ul>
+
+<h2>3. If T3 won't open at all</h2>
+<div class="box">
+<p>Your provider's own app or command line still works, outside T3. Open <strong>Terminal</strong> and type one of these, depending on your plan:</p>
+<p><code>claude</code> &nbsp; <code>codex</code> &nbsp; <code>opencode</code> &nbsp; <code>pi</code></p>
+<p>Then say: <em>"T3 Code won't open. Read Handbook/README.md in my workspace and fix it."</em> Your workspace is the folder that holds this file.</p>
+</div>
+<p>Still stuck? Reinstall T3 from <strong>t3.codes</strong>. Your chats, workspace and files are kept.</p>
+
+<h2>4. Your things are safe</h2>
+<ul>
+  <li>Your workspace (the folder holding this file) keeps a full history. Any change an agent made can be undone.</li>
+  <li>Nothing is deleted: removed things go to the <strong>Archive</strong> folder.</li>
+  <li>Your papers are in <strong>Files</strong>, on this computer only.</li>
+</ul>
+</main>
+</body>
+</html>

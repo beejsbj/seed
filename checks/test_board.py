@@ -1,0 +1,190 @@
+"""Tests for home/Board/board.py: the file format, answering, the page and the server's guards."""
+from __future__ import annotations
+
+import http.client
+import os
+import stat
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.parse
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "home" / "Board"))
+import board  # noqa: E402
+
+TASK = """---
+title: Renew the passport
+ask: Renew online or at the office?
+recommend: Online: it takes 15 minutes.
+answer:
+threads: [thread-1, thread-2]
+parent:
+blocked-by: []
+---
+- 2027-01-04 · found the form; needs their choice.
+"""
+
+
+def make_board(tmp: Path) -> Path:
+    root = tmp / "Board"
+    for lane in board.LANES:
+        (root / lane).mkdir(parents=True)
+    (root / "needs-you" / "2027-01-04-passport.md").write_text(TASK, encoding="utf-8")
+    (root / "doing" / "2027-01-03-downloads.md").write_text(
+        "---\ntitle: Tidy Downloads\n---\n- 2027-01-03 · sorted 40 files.\n", encoding="utf-8")
+    return root
+
+
+def fake_t3(tmp: Path, exit_code: int = 0) -> Path:
+    log = tmp / "t3-calls.txt"
+    script = tmp / "t3"
+    script.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" >> '{log}'\nexit {exit_code}\n", encoding="utf-8")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return script
+
+
+class FormatTests(unittest.TestCase):
+    def test_parse_reads_fields_lists_and_colons(self):
+        meta, body = board.parse(TASK)
+        self.assertEqual(meta["title"], "Renew the passport")
+        self.assertEqual(meta["recommend"], "Online: it takes 15 minutes.")
+        self.assertEqual(meta["threads"], ["thread-1", "thread-2"])
+        self.assertEqual(meta["blocked-by"], [])
+        self.assertEqual(meta["answer"], "")
+        self.assertTrue(body.startswith("- 2027-01-04"))
+
+    def test_dump_round_trips(self):
+        meta, body = board.parse(TASK)
+        again_meta, again_body = board.parse(board.dump(meta, body))
+        self.assertEqual(again_meta, meta)
+        self.assertEqual(again_body, body)
+
+    def test_file_without_header_is_body_only(self):
+        self.assertEqual(board.parse("just notes\n"), ({}, "just notes\n"))
+
+    def test_quotes_are_removed(self):
+        meta, _ = board.parse('---\ntitle: "Quoted: yes"\n---\n')
+        self.assertEqual(meta["title"], "Quoted: yes")
+
+
+class AnswerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.root = make_board(self.tmp)
+
+    def test_answer_moves_logs_and_sends(self):
+        t3 = fake_t3(self.tmp)
+        result = board.answer(self.root, "2027-01-04-passport.md", "Online\nplease", today="2027-01-05", t3=str(t3))
+        self.assertTrue(result["sent"])
+        self.assertFalse((self.root / "needs-you" / "2027-01-04-passport.md").exists())
+        meta, body = board.parse((self.root / "doing" / "2027-01-04-passport.md").read_text(encoding="utf-8"))
+        self.assertEqual(meta["answer"], "Online / please")
+        self.assertIn("- 2027-01-05 · answered on the board: Online / please", body)
+        calls = (self.tmp / "t3-calls.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(calls[:3], ["thread", "send", "thread-1"])
+
+    def test_failed_send_is_logged_not_lost(self):
+        t3 = fake_t3(self.tmp, exit_code=1)
+        result = board.answer(self.root, "2027-01-04-passport.md", "Online", today="2027-01-05", t3=str(t3))
+        self.assertFalse(result["sent"])
+        body = (self.root / "doing" / "2027-01-04-passport.md").read_text(encoding="utf-8")
+        self.assertIn("couldn't pass this answer to its chat", body)
+
+    def test_rejects_path_tricks_and_missing_items(self):
+        for bad in ("../doing/2027-01-03-downloads.md", "x/../../etc.md", ".hidden.md", "notes.txt"):
+            with self.assertRaises(board.BoardError):
+                board.answer(self.root, bad, "yes")
+        with self.assertRaises(board.BoardError):
+            board.answer(self.root, "2027-01-03-downloads.md", "yes")  # not in needs-you
+        with self.assertRaises(board.BoardError):
+            board.answer(self.root, "2027-01-04-passport.md", "   ")
+
+    def test_version_changes_when_a_task_moves(self):
+        before = board.version(self.root)
+        board.answer(self.root, "2027-01-04-passport.md", "yes", t3=str(fake_t3(self.tmp)))
+        self.assertNotEqual(before, board.version(self.root))
+
+
+class PageTests(unittest.TestCase):
+    def test_render_escapes_and_shows_lanes(self):
+        tmp = Path(tempfile.mkdtemp())
+        root = make_board(tmp)
+        (root / "later" / "2027-01-02-x.md").write_text(
+            "---\ntitle: <script>alert(1)</script>\nparent: 2027-01-04-passport.md\n---\n", encoding="utf-8")
+        page = board.render(board.load(root), "tok", "v1")
+        self.assertIn("Needs you", page)
+        self.assertIn("Renew the passport", page)
+        self.assertIn("Recommended: Online: it takes 15 minutes.", page)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertNotIn("<script>alert(1)</script>", page)
+        self.assertIn("Part of: Renew the passport", page)
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.root = make_board(self.tmp)
+        self.token = "secret-token"
+        os.environ["BOARD_T3"] = str(fake_t3(self.tmp))
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), board.make_handler(self.root, 0, self.token))
+        self.port = self.server.server_address[1]
+        # Rebuild with the real port so the Host check matches.
+        self.server.server_close()
+        self.server = ThreadingHTTPServer(("127.0.0.1", self.port), board.make_handler(self.root, self.port, self.token))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        os.environ.pop("BOARD_T3", None)
+
+    def request(self, method, path, body=None, headers=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request(method, path, body=body, headers=headers or {})
+        response = conn.getresponse()
+        data = response.read().decode("utf-8")
+        conn.close()
+        return response, data
+
+    def post(self, fields, headers=None):
+        body = urllib.parse.urlencode(fields)
+        merged = {"Content-Type": "application/x-www-form-urlencoded"}
+        merged.update(headers or {})
+        return self.request("POST", "/answer", body, merged)
+
+    def test_page_and_version(self):
+        response, page = self.request("GET", "/")
+        self.assertEqual(response.status, 200)
+        self.assertIn("Renew the passport", page)
+        self.assertIn("frame-ancestors", response.getheader("Content-Security-Policy"))
+        response, stamp = self.request("GET", "/version")
+        self.assertEqual(stamp, board.version(self.root))
+
+    def test_wrong_host_is_refused(self):
+        response, _ = self.request("GET", "/", headers={"Host": "evil.example"})
+        self.assertEqual(response.status, 403)
+
+    def test_post_needs_the_token(self):
+        response, _ = self.post({"name": "2027-01-04-passport.md", "answer": "yes", "token": "wrong"})
+        self.assertEqual(response.status, 403)
+        self.assertTrue((self.root / "needs-you" / "2027-01-04-passport.md").exists())
+
+    def test_post_from_another_site_is_refused(self):
+        response, _ = self.post({"name": "2027-01-04-passport.md", "answer": "yes", "token": self.token},
+                                {"Origin": "https://evil.example"})
+        self.assertEqual(response.status, 403)
+        self.assertTrue((self.root / "needs-you" / "2027-01-04-passport.md").exists())
+
+    def test_good_post_answers(self):
+        response, _ = self.post({"name": "2027-01-04-passport.md", "answer": "Online", "token": self.token},
+                                {"Origin": f"http://127.0.0.1:{self.port}"})
+        self.assertEqual(response.status, 303)
+        self.assertIn("Answered", urllib.parse.unquote(response.getheader("Location")))
+        self.assertTrue((self.root / "doing" / "2027-01-04-passport.md").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

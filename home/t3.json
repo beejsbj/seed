@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Board",
+      "command": "python3 Board/board.py --port 7420",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:7420",
+      "autoOpenPreview": true
+    }
+  ]
+}

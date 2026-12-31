@@ -1,0 +1,4 @@
+# Papers stay on this computer only.
+Files/
+.DS_Store
+__pycache__/
