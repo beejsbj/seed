@@ -10,7 +10,15 @@ Open the AI agent you already use, whether that's Claude Code, Codex or any othe
 
 > Set me up from https://github.com/beejsbj/seed
 
-**No agent yet?** It's about ten minutes of clicking, with no Terminal:
+**No agent yet, on a Mac?** Open the Terminal app, paste this line, and press Return:
+
+```
+curl -fsSL https://raw.githubusercontent.com/beejsbj/seed/main/start.sh | bash
+```
+
+It installs Homebrew and T3 Code if they're missing, downloads Seed, opens T3 and copies your first message, so you can just paste it. It signs in to nothing and changes nothing else. Then follow the steps it prints. They're the same as steps 2 and 3 below.
+
+**Or, with no Terminal at all.** It's about ten minutes of clicking:
 
 1. Download T3 Code from [t3.codes/download](https://t3.codes/download), open it, and choose **Skip for now** when it offers T3 Connect.
 2. On the Welcome page, choose **Set up** next to the AI you pay for. Claude Code installs itself from there. For ChatGPT (Codex), Gemini (Antigravity) and others, choose **Add more agents**. Sign in when it asks.
