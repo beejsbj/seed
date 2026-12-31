@@ -43,7 +43,7 @@ class SeedScriptTests(unittest.TestCase):
         environment = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "SHELL": "/bin/zsh",
                        "GIT_CONFIG_NOSYSTEM": "1"}
         environment.update(env)
-        return subprocess.run(["bash", str(self.seed / "seed.sh"), *args], capture_output=True, text=True,
+        return subprocess.run([os.environ.get("SEED_TEST_BASH", "bash"), str(self.seed / "seed.sh"), *args], capture_output=True, text=True,
                               env=environment, cwd=str(self.home), timeout=60)
 
     def calls(self):
@@ -185,6 +185,46 @@ class SeedScriptTests(unittest.TestCase):
         self.assertIn("Set me up from https://github.com/beejsbj/seed", (self.tmp / "clipboard").read_text())
         self.assertIn("Then stop here", result.stdout)
 
+    def test_trash_matches_the_exact_app_name_only(self):
+        for name in ("ChatGPT Atlas", "ChatGPT"):
+            (self.home / "Applications" / f"{name}.app").mkdir(parents=True)
+        result = self.run_seed("trash-app", "ChatGPT", "--confirmed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.home / "Applications" / "ChatGPT.app").exists())
+        self.assertTrue((self.home / "Applications" / "ChatGPT Atlas.app").exists())
+
+    def test_tailscale_asks_the_person_when_sudo_needs_a_password(self):
+        executable(self.bin / "sudo", "exit 1\n")
+        result = self.run_seed("tools", "--no-whatsapp")
+        self.assertIn("NEEDS-PERSON  brew install --cask tailscale-app", result.stdout)
+        self.assertNotIn("brew install --cask tailscale-app", self.calls())
+
+    def test_finish_refuses_while_a_t3_project_holds_the_setup_copy(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Sam", "English")
+        executable(self.bin / "t3", 'exit 0\n')  # `t3 thread list --project` succeeds: a project contains it
+        result = self.run_seed("finish", str(ws))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("t3 project remove", result.stdout)
+        self.assertTrue(self.seed.exists())
+        executable(self.bin / "t3", 'exit 1\n')
+        result = self.run_seed("finish", str(ws))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_stray_clone_of_seed_is_reported_not_listed_as_a_project(self):
+        clone = self.home / "code" / "seed"
+        (clone / ".git").mkdir(parents=True)
+        (clone / ".git" / "config").write_text('[remote "origin"]\n\turl = https://github.com/beejsbj/seed.git\n')
+        result = self.run_seed("look")
+        self.assertIn("copies of Seed outside ~/seed-setup", result.stdout)
+
+    def test_needs_person_lines_are_exact_commands(self):
+        (self.bin / "brew").unlink()
+        result = self.run_seed("foundation")
+        lines = [l for l in result.stdout.splitlines() if l.startswith("NEEDS-PERSON")]
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].split("NEEDS-PERSON  ", 1)[1].startswith("/bin/bash -c"))
+
     # --- other
 
     def test_check_reports_each_link_and_skill(self):
@@ -207,8 +247,7 @@ class SeedScriptTests(unittest.TestCase):
         (self.bin / "brew").unlink()
         result = self.run_seed("foundation")
         self.assertEqual(result.returncode, 3)
-        self.assertIn("NEEDS-PERSON", result.stdout)
-        self.assertIn("install.sh", result.stdout)
+        self.assertIn("NEEDS-PERSON  /bin/bash -c", result.stdout)
 
 
 if __name__ == "__main__":

@@ -32,6 +32,7 @@ AGENT_APPS="Claude ChatGPT Codex Cursor Windsurf Antigravity Copilot OpenCode"
 RULE_TARGETS=".claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md .gemini/AGENTS.md .pi/agent/AGENTS.md"
 SKILL_ROOTS=".claude/skills .agents/skills .gemini/config/skills"
 PLIST_LABEL="local.wacli-sync"
+PROVIDER_COMMANDS="claude codex agy gemini opencode pi copilot cursor-agent"
 
 FAILS=0
 pass() { printf 'PASS  %s\n' "$*"; }
@@ -39,7 +40,11 @@ fail() { printf 'FAIL  %s\n' "$*"; FAILS=$((FAILS + 1)); }
 skip() { printf 'SKIP  %s\n' "$*"; }
 note() { printf '      %s\n' "$*"; }
 die()  { printf 'STOP  %s\n' "$*" >&2; exit 2; }
+needs_person() { printf 'NEEDS-PERSON  %s\n' "$*"; }  # exactly one command to paste into Terminal
 have() { command -v "$1" >/dev/null 2>&1; }
+
+mac_ok() { version_at_least "$(sw_vers -productVersion 2>/dev/null || echo 0)" "$1" 0; }  # mac_ok 15
+arm_mac() { [ "$(uname -m)" = "arm64" ]; }
 
 login_shell() {  # the account's login shell; $SHELL stays stale until the next login
   local s
@@ -57,9 +62,9 @@ brew_bin() {
 
 need_brew() {
   BREW="$(brew_bin)" || {
-    printf 'NEEDS-PERSON  Homebrew is missing. Ask them to paste this into Terminal (it asks for the Mac password):\n'
-    printf '      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"\n'
-    printf '      If a "Command Line Developer Tools" window opens, they click Install and wait. Then run this again.\n'
+    note "Homebrew is missing. They paste the NEEDS-PERSON line into Terminal; it asks for the Mac password."
+    note "If a 'Command Line Developer Tools' window opens, they click Install and wait. Then run this again."
+    needs_person '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
     exit 3
   }
   eval "$("$BREW" shellenv)"
@@ -73,9 +78,17 @@ version_at_least() {  # version_at_least "3.12.1" 3 10
   [ "$major" -gt "$2" ] || { [ "$major" -eq "$2" ] && [ "$minor" -ge "$3" ]; }
 }
 
-app_path() {  # app_path "T3 Code"  -> first matching .app
+app_path() {  # app_path "ChatGPT" -> /Applications/ChatGPT.app, exact name only
   local a
-  for a in "/Applications/$1"*.app "$HOME/Applications/$1"*.app; do
+  for a in "/Applications/$1.app" "$HOME/Applications/$1.app"; do
+    if [ -d "$a" ]; then printf '%s' "$a"; return 0; fi
+  done
+  return 1
+}
+
+t3_app() {  # T3's bundle name varies ("T3 Code", "T3 Code (Beta)")
+  local a
+  for a in "/Applications/T3 Code"*.app "$HOME/Applications/T3 Code"*.app; do
     if [ -d "$a" ]; then printf '%s' "$a"; return 0; fi
   done
   return 1
@@ -85,13 +98,13 @@ app_path() {  # app_path "T3 Code"  -> first matching .app
 
 cmd_bootstrap() {
   need_brew
-  brew_cask "T3 Code" t3-code
+  brew_cask_t3
   [ "$FAILS" -eq 0 ] || return 1
   printf '%s' "Set me up from https://github.com/beejsbj/seed (it is already downloaded to ~/seed-setup)." | pbcopy
-  open -b com.t3tools.t3code 2>/dev/null || open "$(app_path "T3 Code")"
+  open -b com.t3tools.t3code 2>/dev/null || open "$(t3_app)"
   pass "T3 Code is open, and the first message is on the clipboard"
-  printf 'NEEDS-PERSON  In T3: choose Skip for now at T3 Connect; choose Set up next to your AI plan and sign in;\n'
-  printf '      choose Start; start a new chat with no project; paste with Command-V and press Return.\n'
+  note "Tell them, in T3: choose Skip for now at T3 Connect; choose Set up next to your AI plan and sign in;"
+  note "choose Start; start a new chat with no project; paste with Command-V and press Return."
   note "Then stop here. The setup carries on inside T3, from step 1."
 }
 
@@ -100,13 +113,15 @@ cmd_bootstrap() {
 cmd_look() {
   echo "os: $(sw_vers -productName 2>/dev/null) $(sw_vers -productVersion 2>/dev/null) ($(uname -m))"
   echo "free disk: $(df -h "$HOME" | awk 'NR==2 {print $4}')"
+  echo "requirements: T3 Code needs macOS 13+; Ardia needs Apple silicon and macOS 14+; FluidVoice needs macOS 15+"
+  if mac_ok 15 && arm_mac; then echo "requirements met: all"; else echo "requirements met: not all; seed.sh skips what this Mac can't run"; fi
   if xcode-select -p >/dev/null 2>&1; then echo "command line tools: yes"; else echo "command line tools: no"; fi
   local c
   for c in brew git node python3 bash t3 claude codex gwscli wacli; do
     if have "$c"; then echo "$c: $(command -v "$c")"; else echo "$c: missing"; fi
   done
   echo "login shell: $(login_shell)"
-  if app_path "T3 Code" >/dev/null; then echo "T3 Code app: $(app_path "T3 Code")"; else echo "T3 Code app: missing"; fi
+  if t3_app >/dev/null; then echo "T3 Code app: $(t3_app)"; else echo "T3 Code app: missing"; fi
   echo "agent apps:"
   cmd_apps | sed 's/^/  /'
   echo "global instruction files:"
@@ -120,8 +135,10 @@ cmd_look() {
     [ -d "$HOME/$f" ] && echo "  ~/$f: $(ls "$HOME/$f" 2>/dev/null | tr '\n' ' ')"
   done
   echo "git projects (up to 3 folders deep, Library excluded):"
-  find "$HOME" -maxdepth 4 -name .git -not -path "$HOME/Library/*" -not -path "$SEED_DIR/*" 2>/dev/null \
-    | sed -e 's#/.git$##' -e "s#^$HOME#  ~#" | head -40
+  find "$HOME" -maxdepth 4 \( -path "$HOME/Library" -o -path "$SEED_DIR" -o -name '*.photoslibrary' -o -name node_modules \) -prune \
+    -o -name .git -type d -print 2>/dev/null | sed -e 's#/.git$##' -e "s#^$HOME#  ~#" | head -40
+  local clones; clones="$(seed_clones)"
+  [ -z "$clones" ] || { echo "copies of Seed outside ~/seed-setup (not their projects; move to ~/seed-setup and delete):"; printf '%s\n' "$clones" | sed 's/^/  /'; }
   echo "earlier setup records:"
   find "$HOME" -maxdepth 3 -path '*/Handbook/setup-*.md' -not -path "$SEED_DIR/*" 2>/dev/null | sed 's/^/  /'
   [ -f "$SEED_DIR/progress.md" ] && echo "progress file: $SEED_DIR/progress.md (resuming)"
@@ -132,7 +149,7 @@ cmd_look() {
 
 cmd_voice() {
   need_brew
-  brew_cask "FluidVoice" fluidvoice
+  if mac_ok 15; then brew_cask "FluidVoice" fluidvoice; else skip "FluidVoice needs macOS 15 or later; use T3's microphone and Apple's Dictation"; fi
   note "Next: they grant Microphone and Accessibility, download the default model, set the key to fn,"
   note "and set System Settings -> Keyboard -> 'Press globe key to' -> Do Nothing."
   [ "$FAILS" -eq 0 ]
@@ -141,7 +158,7 @@ cmd_voice() {
 cmd_agent_tools() {
   need_brew
   curl_install cua-driver https://cua.ai/driver/install.sh
-  brew_cask "Ardia" ardia
+  if arm_mac && mac_ok 14; then brew_cask "Ardia" ardia; else skip "Ardia needs Apple silicon and macOS 14+; use T3's Browser"; fi
   note "Next: they grant the CUA driver Accessibility and Screen Recording; in Ardia, import the old"
   note "browser and install the Command Line plugin. Then you can click and browse for them."
   [ "$FAILS" -eq 0 ]
@@ -154,7 +171,12 @@ brew_formula() {  # brew_formula <command> <formula>
   "$BREW" install "$2" >/dev/null && have "$1" && pass "$1 installed" || fail "$1: brew install $2 failed"
 }
 
-brew_cask() {  # brew_cask <app name prefix> <cask>
+brew_cask_t3() {
+  if t3_app >/dev/null; then pass "T3 Code already installed"; return 0; fi
+  "$BREW" install --cask t3-code >/dev/null && t3_app >/dev/null && pass "T3 Code installed" || fail "T3 Code: brew install --cask t3-code failed"
+}
+
+brew_cask() {  # brew_cask <exact app name> <cask>
   if app_path "$1" >/dev/null; then pass "$1 already installed"; return 0; fi
   "$BREW" install --cask "$2" >/dev/null && app_path "$1" >/dev/null && pass "$1 installed" || fail "$1: brew install --cask $2 failed"
 }
@@ -168,11 +190,11 @@ cmd_foundation() {
     "$BREW" install python >/dev/null && pass "python installed" || fail "python: brew install python failed"; fi
   local bash_path; bash_path="$("$BREW" --prefix)/bin/bash"
   [ -x "$bash_path" ] && pass "Homebrew bash present" || { "$BREW" install bash >/dev/null && pass "bash installed" || fail "bash: brew install bash failed"; }
-  brew_cask "T3 Code" t3-code
+  brew_cask_t3
   if [ "$(login_shell)" != "$bash_path" ]; then
-    printf 'NEEDS-PERSON  Bash as the login shell. Ask them to paste these two lines into Terminal (Mac password):\n'
-    grep -qx "$bash_path" /etc/shells 2>/dev/null || printf '      echo %s | sudo tee -a /etc/shells\n' "$bash_path"
-    printf '      chsh -s %s\n' "$bash_path"
+    note "Bash as the login shell: they paste each NEEDS-PERSON line into Terminal (Mac password)."
+    grep -qx "$bash_path" /etc/shells 2>/dev/null || needs_person "echo $bash_path | sudo tee -a /etc/shells"
+    needs_person "chsh -s $bash_path"
   fi
   [ "$FAILS" -eq 0 ]
 }
@@ -205,6 +227,20 @@ readlink_f() {  # portable `readlink -f`
 
 # --- shell startup files ------------------------------------------------------------------
 
+zsh_path_line() {  # folders their old zsh setup added to PATH (nvm, pyenv, conda...), so Bash keeps them
+  [ -x /bin/zsh ] || return 0
+  local zpath extra="" d
+  zpath="$(/bin/zsh -lic 'printf %s "$PATH"' </dev/null 2>/dev/null)"
+  local IFS=:
+  for d in $zpath; do
+    case "$d" in ""|/usr/bin|/bin|/usr/sbin|/sbin|/usr/local/bin|/opt/homebrew/bin|/opt/homebrew/sbin) continue ;; esac
+    case ":$extra:" in *":$d:"*) continue ;; esac
+    extra="${extra:+$extra:}$d"
+  done
+  [ -n "$extra" ] && printf 'export PATH="$PATH:%s"  # carried over from zsh\n' "$extra"
+  return 0
+}
+
 env_block() {
   local brew_line=""
   if BREW="$(brew_bin)"; then brew_line="eval \"\$($BREW shellenv)\""; fi
@@ -213,8 +249,8 @@ $BEGIN_MARK
 # Written once by the computer setup. Agents read the defaults below; see Handbook/README.md.
 $brew_line
 case ":\$PATH:" in *":\$HOME/.local/bin:"*) ;; *) export PATH="\$HOME/.local/bin:\$PATH" ;; esac
+$(zsh_path_line)
 export WACLI_READONLY=1
-export GWSCLI_TELEMETRY_ENABLED=0
 $END_MARK
 EOF
 }
@@ -225,7 +261,8 @@ write_block() {  # write_block FILE: replace or append the marked block
   tmp="$(mktemp)"
   awk -v b="$BEGIN_MARK" -v e="$END_MARK" '$0==b{skip=1;next} $0==e{skip=0;next} !skip' "$file" > "$tmp"
   env_block >> "$tmp"
-  mv "$tmp" "$file"
+  cat "$tmp" > "$file"  # writes through a symlinked dotfile instead of replacing it
+  rm -f "$tmp"
 }
 
 cmd_shell_env() {
@@ -258,7 +295,8 @@ cmd_workspace() {
     git -C "$dir" init -q -b main 2>/dev/null || git -C "$dir" init -q
     git -C "$dir" config user.name "$name"
     git -C "$dir" config user.email "home@localhost"
-    git -C "$dir" add -A && git -C "$dir" commit -q -m "Start the workspace" && pass "workspace created and committed: $dir"
+    git -C "$dir" add -A && git -C "$dir" -c commit.gpgsign=false commit -q -m "Start the workspace" \
+      && pass "workspace created and committed: $dir" || fail "the workspace's first commit failed; run git -C $dir commit by hand to see why"
   else
     fail "git is missing; run foundation first"
   fi
@@ -282,10 +320,12 @@ cmd_tools() {
   brew_formula remindctl steipete/tap/remindctl
   brew_formula imsg steipete/tap/imsg
   brew_formula memo antoniorodr/memo/memo
-  brew_cask "Ardia" ardia
-  brew_cask "Tailscale" tailscale-app
-  brew_cask "FluidVoice" fluidvoice
-  brew_cask "tldraw" tldraw
+  if arm_mac && mac_ok 14; then brew_cask "Ardia" ardia; else skip "Ardia needs Apple silicon and macOS 14+; use T3's Browser"; fi
+  if app_path "Tailscale" >/dev/null; then pass "Tailscale already installed"
+  elif sudo -n true 2>/dev/null; then brew_cask "Tailscale" tailscale-app
+  else note "Tailscale's installer needs the Mac password."; needs_person "brew install --cask tailscale-app"; fi
+  if mac_ok 15; then brew_cask "FluidVoice" fluidvoice; else skip "FluidVoice needs macOS 15 or later; use T3's microphone and Apple's Dictation"; fi
+  brew_cask "tldraw office" tldraw
   curl_install cua-driver https://cua.ai/driver/install.sh
   note "Next: the sign-ins in SETUP.md step 3, in its order."
   [ "$FAILS" -eq 0 ]
@@ -358,11 +398,11 @@ cmd_apps() {
   for app in $AGENT_APPS; do
     path="$(app_path "$app")" || continue
     running="no"; pgrep -x "$app" >/dev/null 2>&1 && running="yes"
-    atlogin="no"; printf '%s' "$items" | grep -q "$app" && atlogin="yes"
+    atlogin="no"; printf '%s' "$items" | tr ',' '\n' | sed 's/^ *//' | grep -qx "$app" && atlogin="yes"
     printf '%s: %s; running %s; at login %s\n' "$app" "$path" "$running" "$atlogin"
   done
   local c real
-  for c in claude codex; do
+  for c in $PROVIDER_COMMANDS; do
     real="$(command -v "$c" 2>/dev/null)" || continue
     real="$(readlink_f "$real")"
     case "$real" in *.app/*) printf '%s command comes from inside an app: %s. Install it standalone (provider %s) before removing that app.\n' "$c" "$real" "$c" ;; esac
@@ -372,10 +412,12 @@ cmd_apps() {
 
 cmd_quit_app() {
   local app="${1:-}"; [ -n "$app" ] || die "quit-app NAME"
-  osascript -e "tell application \"$app\" to quit" >/dev/null 2>&1 || true
+  osascript -e "if application \"$app\" is running then tell application \"$app\" to quit" >/dev/null 2>&1 || true
+  local i=0
+  while pgrep -x "$app" >/dev/null 2>&1 && [ "$i" -lt 15 ]; do sleep 1; i=$((i + 1)); done
   osascript -e "tell application \"System Events\" to delete (every login item whose name is \"$app\")" >/dev/null 2>&1 || true
   if pgrep -x "$app" >/dev/null 2>&1; then fail "$app is still running"; else pass "$app quit"; fi
-  if login_items | grep -q "$app"; then fail "$app still opens at login"; else pass "$app no longer opens at login"; fi
+  if login_items | tr ',' '\n' | sed 's/^ *//' | grep -qx "$app"; then fail "$app still opens at login"; else pass "$app no longer opens at login"; fi
   [ "$FAILS" -eq 0 ]
 }
 
@@ -384,12 +426,14 @@ cmd_trash_app() {
   [ -n "$app" ] || die "trash-app NAME --confirmed"
   [ "$confirmed" = "--confirmed" ] || die "Moving $app to the Trash needs their yes for this app. Ask, then add --confirmed."
   local path; path="$(app_path "$app")" || die "$app isn't in Applications."
-  local c real
-  for c in claude codex; do
+  local c real hint
+  for c in $PROVIDER_COMMANDS; do
     real="$(command -v "$c" 2>/dev/null)" || continue
-    case "$(readlink_f "$real")" in "$path"/*) die "The $c command lives inside $app. Run: seed.sh provider $c, then try again." ;; esac
+    case "$(readlink_f "$real")" in "$path"/*)
+      case "$c" in claude|codex) hint="run: bash ~/seed-setup/seed.sh provider $c" ;; *) hint="install it from its official page" ;; esac
+      die "The $c command lives inside $app, and T3 needs it. First $hint, then try again." ;; esac
   done
-  cmd_quit_app "$app" >/dev/null
+  cmd_quit_app "$app" || die "$app didn't quit. Ask them to quit it, then try again."
   osascript -e "tell application \"Finder\" to delete POSIX file \"$path\"" >/dev/null 2>&1
   if [ -d "$path" ]; then fail "$app wasn't moved to the Trash"; else pass "$app is in the Trash (not emptied; it can be put back)"; fi
   [ "$FAILS" -eq 0 ]
@@ -403,14 +447,17 @@ check_cmd() {  # check_cmd <label> <command...>
 }
 
 cmd_check() {
-  local dir="" whatsapp=1 a
+  local dir="" whatsapp=1 a missing=""
+  for a in brew git node python3 gwscli remindctl memo imsg cua-driver t3; do have "$a" || missing="$missing $a"; done
+  if [ -z "$missing" ]; then pass "every tool is on this chat's own PATH"
+  else fail "not on this chat's own PATH:$missing (after shell-env, restart T3; see SETUP.md)"; fi
   for a in "$@"; do case "$a" in --no-whatsapp) whatsapp=0 ;; *) dir="$a" ;; esac; done
   BREW="$(brew_bin)" && eval "$("$BREW" shellenv)" && pass "Homebrew" || fail "Homebrew"
   check_cmd "git" git --version
   if have node && version_at_least "$(node --version)" 22 0; then pass "node $(node --version)"; else fail "node 22 or newer"; fi
   if have python3 && version_at_least "$(python3 --version 2>&1)" 3 10; then pass "$(python3 --version 2>&1)"; else fail "python 3.10 or newer"; fi
   case "$(login_shell)" in */homebrew/bin/bash|/usr/local/bin/bash) pass "login shell is Homebrew bash" ;; *) fail "login shell is Homebrew bash (now $(login_shell))" ;; esac
-  app_path "T3 Code" >/dev/null && pass "T3 Code app" || fail "T3 Code app"
+  t3_app >/dev/null && pass "T3 Code app" || fail "T3 Code app"
   check_cmd "t3 command" t3 --version
   grep -q "$BEGIN_MARK" "$HOME/.bash_profile" 2>/dev/null && pass "shell startup block" || fail "shell startup block (run shell-env)"
   local tool
@@ -421,7 +468,10 @@ cmd_check() {
     check_cmd "wacli" wacli --version
     launchctl print "gui/$(id -u)/$PLIST_LABEL" >/dev/null 2>&1 && pass "wacli background sync" || fail "wacli background sync (run wacli-sync after linking)"
   else skip "wacli (WhatsApp not linked)"; fi
-  for a in Ardia Tailscale FluidVoice tldraw; do app_path "$a" >/dev/null && pass "$a app" || fail "$a app"; done
+  app_path "Tailscale" >/dev/null && pass "Tailscale app" || fail "Tailscale app"
+  app_path "tldraw office" >/dev/null && pass "tldraw office app" || fail "tldraw office app"
+  if mac_ok 15; then { app_path "FluidVoice" >/dev/null && pass "FluidVoice app"; } || fail "FluidVoice app"; else skip "FluidVoice (needs macOS 15)"; fi
+  if arm_mac && mac_ok 14; then { app_path "Ardia" >/dev/null && pass "Ardia app"; } || fail "Ardia app"; else skip "Ardia (needs Apple silicon, macOS 14)"; fi
   if [ -n "$dir" ]; then
     [ -d "$dir/.git" ] && pass "workspace is a git repository" || fail "workspace is a git repository"
     grep -rl -e '{Name}' -e '{Language}' -e '{Workspace}' "$dir" --exclude-dir=.git >/dev/null 2>&1 && fail "placeholders left in workspace" || pass "no placeholders left"
@@ -445,15 +495,27 @@ cmd_check() {
   [ "$FAILS" -eq 0 ]
 }
 
+seed_clones() {  # git checkouts of the Seed repository outside ~/seed-setup
+  find "$HOME" -maxdepth 4 \( -path "$HOME/Library" -o -path "$SEED_DIR" -o -name '*.photoslibrary' \) -prune \
+    -o -name .git -type d -print 2>/dev/null | while read -r g; do
+      grep -qs 'beejsbj/seed' "$g/config" && dirname "$g"
+    done
+  return 0
+}
+
 # --- finish ---------------------------------------------------------------------------------------
 
 cmd_finish() {
   local dir="${1:-}"
   [ -n "$dir" ] && [ -d "$dir/.git" ] || die "finish DIR, where DIR is the workspace"
   local left
-  left="$(grep -ril 'seed' "$dir" --exclude-dir=.git 2>/dev/null | grep -v '/Handbook/setup-[^/]*\.md$' || true)"
+  left="$(grep -ril 'seed' "$dir" --exclude-dir=.git --exclude-dir=Archive --exclude-dir=Files 2>/dev/null | grep -v '/Handbook/setup-[^/]*\.md$' || true)"
   [ -z "$left" ] && pass "nothing in the workspace points back to setup" || { fail "these files still mention it:"; printf '%s\n' "$left" | sed 's/^/      /'; }
-  if have t3 && t3 project list 2>/dev/null | grep -q "seed-setup"; then fail "a T3 project points at ~/seed-setup; remove it with t3 project remove"; fi
+  if have t3 && t3 thread list --project "$SEED_DIR" --json >/dev/null 2>&1; then
+    fail "a T3 project contains $SEED_DIR; remove it with: t3 project remove $SEED_DIR"
+  fi
+  local clones; clones="$(seed_clones)"
+  [ -z "$clones" ] || { fail "other copies of Seed are on this computer; delete them, since setup made them:"; printf '%s\n' "$clones" | sed 's/^/      /'; }
   if [ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]; then fail "the workspace has uncommitted changes; commit them first"; fi
   [ "$FAILS" -eq 0 ] || return 1
   if [ -f "$SEED_DIR/SETUP.md" ] && [ -f "$SEED_DIR/seed.sh" ]; then

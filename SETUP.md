@@ -59,7 +59,7 @@ The T3 chat that runs setup keeps the plan, the record and the conversation. Han
 
 ### Where Seed lives during setup, and how to resume
 
-Seed lives in `~/seed-setup` until step 9 deletes it. Where this file says `SEED`, type `~/seed-setup`. Downloading it is the only change you make before the plan is agreed. If it isn't there yet:
+Seed lives in `~/seed-setup` until step 9 deletes it, and only there. Where this file says `SEED`, type `~/seed-setup`. If you already cloned it somewhere else, move that copy to `~/seed-setup`. `look` and `finish` flag stray copies. Before the plan is agreed, the only changes are downloading Seed and turning on voice. If it isn't there yet:
 
 ```
 mkdir -p ~/seed-setup && curl -fsSL https://github.com/beejsbj/seed/archive/refs/heads/main.tar.gz | tar -xz -C ~/seed-setup --strip-components=1
@@ -76,7 +76,7 @@ Keep the record in `SEED/progress.md` until the workspace exists, then in `<work
 
 FluidVoice (step 2) adds dictation in every other app.
 
-Run `bash SEED/seed.sh look`. It reads and changes nothing. macOS may ask whether T3 may control "System Events", because `look` reads the login items. That prompt is theirs: they click OK. Ask them only what it can't see:
+Run `bash SEED/seed.sh look`. It reads and changes nothing, but macOS may ask a few questions while it looks. Whether T3 may control "System Events" (`look` reads the login items), and whether it may see Desktop, Documents or Downloads (it looks for projects). Those prompts are theirs: they click OK. `look` also says which tools this Mac can run: Ardia needs Apple silicon and macOS 14, and FluidVoice needs macOS 15. `seed.sh` skips the others and says so. Ask them only what it can't see:
 - their default browser, and where they're signed in
 - how much they use WhatsApp, Notes, Reminders and Messages
 - their phone
@@ -93,6 +93,8 @@ The plan covers:
 - that agents run routine actions without asking (T3's Auto mode) but still ask before anything outward or permanent
 - that on the charger the computer won't sleep, so the phone and the daily intro work
 - that they'll quit their old browser for a moment, for the import
+- that T3's phone notifications send chat titles through T3's relay service
+- that turning on Tailscale's HTTPS certificates publishes the computer's Tailscale name in public certificate logs, permanently. That's harmless for most people, but they should know.
 - what will be quit or removed
 - about 90 minutes, and the sign-ins they'll do.
 
@@ -129,25 +131,28 @@ Round 1:
    - set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**.
 
    Check: holding fn and speaking types into a note. From now on, they can answer by voice.
-3. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
+3. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there and carrying over any folders their zsh setup added to PATH.
+4. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
    - They grant the CUA driver Accessibility and Screen Recording when macOS asks.
    - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.
-   - Check: `cua-driver doctor` passes; `command -v ardia` finds it; Ardia reads `https://example.com` in a background tab and gets "Example Domain" (Ardia's own skill shows how).
+5. **Restart T3, so your shell finds the new tools.** T3 started before they existed, so your own PATH doesn't include them yet.
+   - Write the record first.
+   - Ask them to quit T3 (⌘Q) and open it again, go back to this chat, and say "continue".
+   - Check, after the restart: `cua-driver doctor` passes, `command -v ardia` finds it, and Ardia reads `https://example.com` in a background tab and gets "Example Domain" (Ardia's own skill shows how).
 
 From here, do the clicking yourself (see "Do the clicking yourself").
 
 ## 3. Foundation, workspace, then move into T3
 
-1. `bash SEED/seed.sh foundation`. It installs Git, Node, Python, Bash and T3 Code with Homebrew (T3 is already there if you are in it). It prints two `NEEDS-PERSON` lines that make Bash the login shell; they paste those. The new shell applies to new Terminal windows and, after the next restart of T3, to its agents.
-2. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there.
+1. `bash SEED/seed.sh foundation`. It installs Git, Node, Python, Bash and T3 Code with Homebrew (T3 is already there if you are in it). It prints `NEEDS-PERSON` lines that make Bash the login shell; they paste each one.
+2. **Restart T3 once more,** as in step 2, so its agents start in the new login shell.
 3. If `look` said a provider's command comes from inside an app (for example `codex` inside the Codex app), run `bash SEED/seed.sh provider codex` (or `claude`) now. Then removing the app later doesn't break T3.
 4. `bash SEED/seed.sh workspace <folder> "<name>" "<language>"`. It copies the workspace, fills in the placeholders, creates `Files/` and makes the first commit. Then move the record to `<folder>/Handbook/setup-<date>.md` with `Status: in progress` on its first line, and commit.
 5. **The `t3` command.** T3 sets it up on first launch. If `command -v t3` finds nothing, open Settings → About → **t3 command** → **Add to PATH**, then open a new chat.
-6. **T3's Welcome page,** if it hasn't been done. Go through it with them:
-   - choose **Skip for now** at T3 Connect
-   - choose **Set up** next to the default provider; the sign-in is theirs. Claude Code installs from there; others are under **Add more agents**, or in Settings → Providers.
-   - skip the phone step (step 6 does it)
-   - accept the import of existing projects and chats.
+6. **T3's Welcome page.** You're in T3, so they went through it to start this chat. Make sure nothing was skipped:
+   - the default provider is set up and signed in (Settings → Providers)
+   - any other provider they pay for is added there too (the sign-in is theirs)
+   - their existing projects and chats were imported. If not, the Welcome page reopens from Settings → About.
 
    Tell them: T3 imports Claude Code, Codex and Pi chats from the last 30 days, and chats from other apps stay where they are.
 7. **Move into the Home project.** Run `t3 project add <folder> --title Home`, then:
@@ -156,7 +161,7 @@ From here, do the clicking yourself (see "Do the clicking yourself").
    t3 thread start <folder> "Continue the computer setup as its orchestrator: read ~/seed-setup/SETUP.md from step 4, and the record in Handbook/." --title Setup
    ```
 
-   Tell them: "Go to Home, then Setup. I'll carry on there." Once the Setup chat has answered, stop and settle this chat (`t3 thread settle <id>`). The Setup chat owns steps 4 to 9. If you are already a chat in the Home project, just continue.
+   Tell them: "Go to Home, then Setup. I'll carry on there." Once the Setup chat has answered, stop and settle this chat (`t3 thread settle <id>`; `t3 thread list --json` from your working folder shows the id). The Setup chat owns steps 4 to 9. If you are already a chat in the Home project, just continue.
 
 **Check:** T3 shows the Home project and the Setup chat; the provider answers a one-line message there; `git -C <folder> log` shows the first commit.
 
@@ -166,9 +171,12 @@ From here, do the clicking yourself (see "Do the clicking yourself").
 
 Then, in order:
 
-1. **Google, with gwscli.** Follow Google's agent setup guide: https://developers.google.com/static/workspace/guides/workspace-cli-agent-setup.md.txt.
+1. **Google, with gwscli.** Follow Google's agent setup guide, https://developers.google.com/static/workspace/guides/workspace-cli-agent-setup.md.txt, with these changes:
+   - Skip its install step; `tools` already installed gwscli.
+   - If it installs gwscli's agent skills, put them in `<folder>/Agents/skills/` and run `seed.sh link <folder>` again, so every provider gets them.
+   - Run `gwscli logging off`.
    - Use Ardia, where they're signed in to Google, to work through the Google Cloud console yourself: create a Personal-mode **Desktop** client, and leave "Use this client for an AI-powered agent" on. Google's consent and "Allow" screens are theirs to click.
-   - Run `gwscli auth setup --oauth_client_file=<downloaded file>`, then `gwscli auth login --bundle=readonly`. Delete the downloaded client file afterwards, as the guide does.
+   - Run `gwscli auth setup --oauth_client_file=<downloaded file>`. Then run `gwscli auth login --bundle=readonly` in the background, as the guide does, and wait while they finish in the browser. Delete the downloaded client file afterwards, as the guide does.
    - Check: `gwscli auth status` shows them signed in, and `gwscli calendar list_events` and `gwscli gmail search_threads` return results. Use `--help` for the flags.
    - Agents start read-only, enforced by Google. When a task needs to change something, the agent asks, then runs `gwscli auth login "<command>"` for just that command.
    - Also connect the default provider's own Google connector, if it has one: Claude's Gmail, Calendar and Drive connectors in claude.ai settings, ChatGPT's Gmail and Drive apps for Codex, or Antigravity's Google plugins.
@@ -184,7 +192,10 @@ Then, in order:
    - Turn on Settings → Browser → **Agent browser access**.
    - Some sites ask for one more sign-in after an import; do those together.
    - Check: open their webmail in T3's Browser panel and see them signed in.
-4. **Tailscale.** They sign in. Then, in Ardia, open the Tailscale admin console's DNS page and turn on MagicDNS and HTTPS certificates. Check: `tailscale status` shows this computer.
+4. **Tailscale.** If `tools` printed a `NEEDS-PERSON` line for Tailscale, they paste it first. They sign in.
+   - In Ardia, open the Tailscale admin console's DNS page and turn on MagicDNS.
+   - The HTTPS certificates switch is theirs to click, since the plan told them what it publishes.
+   - Check: `tailscale status` shows this computer.
 5. **tldraw office.** Open it once, and accept if it offers to install its agent skills.
 6. **Reminders, Notes, Messages.**
    - Run `remindctl authorize` and `memo notes`; they click Allow on each prompt.
@@ -202,7 +213,7 @@ Then, in order:
 2. **From a new T3 chat** (T3 starts agents from its own environment, not Terminal's):
    - Run `bash ~/seed-setup/seed.sh check <folder>` (add `--no-whatsapp` if needed).
    - Run `echo $WACLI_READONLY`, which should print `1`.
-   - If a tool or the variable is missing there, add it in Settings → Providers → the provider → Environment, and check again.
+   - If a tool or the variable is missing there, add it in Settings → Providers → the provider → Environment variables, and check again.
 3. **Their projects.** Register each project `look` found, where it is: `t3 project add <path>`. Skip any the import already added. Don't change anything inside them.
 4. **T3 settings.** These names are as of T3 0.1.18; if one has moved, search Settings for it. Use a T3 tool where one exists, and the CUA driver for the rest.
 
@@ -273,7 +284,7 @@ Run `bash SEED/seed.sh apps`. Then, for each app chosen in round 1:
    That chat creates its own schedule, bound to itself, and commits the schedule's id in `Handbook/intro.md`. Check: Settings → Scheduled tasks shows "Intro" with its next run, posting to the Intro chat.
 2. **The Welcome chat.** Run `t3 thread start <folder> "Use the guide skill, welcome step." --title Welcome`.
 3. **Leave nothing of Seed.**
-   - If `t3 project list` shows `~/seed-setup`, remove it: `t3 project remove ~/seed-setup`.
+   - If T3 registered `~/seed-setup` as a project, remove it: `t3 project remove ~/seed-setup`. `finish` checks this.
    - Set the record's first line to `Status: done`, and commit.
    - Run `bash ~/seed-setup/seed.sh finish <folder>`. It checks three things: nothing in the workspace points back to setup (apart from the record), no T3 project points at `~/seed-setup`, and the workspace is committed. Then it deletes `~/seed-setup`.
 4. **The last message in this chat:**
@@ -281,6 +292,6 @@ Run `bash SEED/seed.sh apps`. Then, for each app chosen in round 1:
    - where things are: the Home project, the Board action, `Help.html`
    - one next step: "Open the Welcome chat."
 
-   Then settle this chat: `t3 thread settle <this chat's id>`.
+   Then settle this chat: `t3 thread settle <id>`. Find the id with `t3 thread list --project <folder> --json`; it's the chat titled "Setup".
 
 **Check:** the Welcome and Intro chats exist; the Intro schedule shows its next run; `~/seed-setup` is gone; the workspace's `git status` is clean.

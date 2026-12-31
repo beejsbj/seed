@@ -24,3 +24,16 @@ jobs:
           python-version: "3.10"
       - run: python3 checks/check_repo.py
       - run: python3 -m unittest discover -s checks -p 'test_*.py' -v
+
+  mac-bash-3:
+    name: macOS, bash 3.2
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: /bin/bash --version | head -1
+      - run: python3 -m unittest discover -s checks -p 'test_*.py' -v
+        env:
+          SEED_TEST_BASH: /bin/bash
