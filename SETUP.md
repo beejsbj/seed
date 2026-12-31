@@ -131,7 +131,7 @@ Round 1:
    - set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**.
 
    Check: holding fn and speaking types into a note. From now on, they can answer by voice.
-3. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there and carrying over any folders their zsh setup added to PATH.
+3. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there. Bash also picks up anything zsh adds to PATH, now and later, such as an install line they paste into `~/.zshrc`.
 4. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
    - They grant the CUA driver Accessibility and Screen Recording when macOS asks.
    - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.

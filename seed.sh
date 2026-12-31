@@ -227,20 +227,6 @@ readlink_f() {  # portable `readlink -f`
 
 # --- shell startup files ------------------------------------------------------------------
 
-zsh_path_line() {  # folders their old zsh setup added to PATH (nvm, pyenv, conda...), so Bash keeps them
-  [ -x /bin/zsh ] || return 0
-  local zpath extra="" d
-  zpath="$(/bin/zsh -lic 'printf %s "$PATH"' </dev/null 2>/dev/null)"
-  local IFS=:
-  for d in $zpath; do
-    case "$d" in ""|/usr/bin|/bin|/usr/sbin|/sbin|/usr/local/bin|/opt/homebrew/bin|/opt/homebrew/sbin) continue ;; esac
-    case ":$extra:" in *":$d:"*) continue ;; esac
-    extra="${extra:+$extra:}$d"
-  done
-  [ -n "$extra" ] && printf 'export PATH="$PATH:%s"  # carried over from zsh\n' "$extra"
-  return 0
-}
-
 env_block() {
   local brew_line=""
   if BREW="$(brew_bin)"; then brew_line="eval \"\$($BREW shellenv)\""; fi
@@ -249,10 +235,31 @@ $BEGIN_MARK
 # Written once by the computer setup. Agents read the defaults below; see Handbook/README.md.
 $brew_line
 case ":\$PATH:" in *":\$HOME/.local/bin:"*) ;; *) export PATH="\$HOME/.local/bin:\$PATH" ;; esac
-$(zsh_path_line)
 export WACLI_READONLY=1
-$END_MARK
 EOF
+  cat <<'EOF'
+# Bash keeps whatever zsh adds to PATH (nvm, pyenv, conda, a line pasted into ~/.zshrc).
+# zsh is asked again only when one of its files has changed since last time.
+if [ -n "${BASH_VERSION:-}" ] && [ -x /bin/zsh ]; then
+  __zp_cache="$HOME/.cache/zsh-path"
+  for __zp_f in "$HOME/.zshenv" "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.zlogin"; do
+    if [ -f "$__zp_f" ] && [ "$__zp_f" -nt "$__zp_cache" ]; then
+      mkdir -p "$HOME/.cache"
+      /bin/zsh -lic 'printf %s "$PATH"' </dev/null >"$__zp_cache" 2>/dev/null
+      break
+    fi
+  done
+  if [ -s "$__zp_cache" ]; then
+    __zp_old_ifs="$IFS"; IFS=:
+    for __zp_d in $(cat "$__zp_cache"); do
+      case ":$PATH:" in *":$__zp_d:"*) ;; *) [ -d "$__zp_d" ] && PATH="$PATH:$__zp_d" ;; esac
+    done
+    IFS="$__zp_old_ifs"; export PATH
+  fi
+  unset __zp_cache __zp_f __zp_d __zp_old_ifs
+fi
+EOF
+  printf '%s\n' "$END_MARK"
 }
 
 write_block() {  # write_block FILE: replace or append the marked block

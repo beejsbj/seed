@@ -87,6 +87,36 @@ class SeedScriptTests(unittest.TestCase):
         self.assertIn("export WACLI_READONLY=1", bashrc)
         self.assertNotIn("seed", (profile + bashrc).lower())
 
+    def test_bash_keeps_up_with_whatever_zsh_adds_to_path(self):
+        self.run_seed("shell-env")
+        block = (self.home / ".bashrc").read_text(encoding="utf-8")
+        calls = self.tmp / "zsh-calls"
+        fake_zsh = self.tmp / "zsh"
+        # A stand-in zsh: its PATH is the base PATH plus every "ADD <dir>" line in ~/.zshrc.
+        executable(fake_zsh, f'echo call >> "{calls}"\n'
+                   'p="/usr/bin:/bin"; while read -r w d; do [ "$w" = ADD ] && p="$p:$d"; done < "$HOME/.zshrc"\n'
+                   'printf %s "$p"\n')
+        startup = self.tmp / "startup.sh"
+        startup.write_text(block.replace("/bin/zsh", str(fake_zsh)), encoding="utf-8")
+        d1, d2 = self.tmp / "nvm-bin", self.tmp / "pasted-bin"
+        d1.mkdir(); d2.mkdir()
+
+        def bash_path():
+            out = subprocess.run([os.environ.get("SEED_TEST_BASH", "bash"), "-c", f'. "{startup}"; printf %s "$PATH"'],
+                                 capture_output=True, text=True, env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"})
+            return out.stdout.split(":")
+
+        (self.home / ".zshrc").write_text(f"ADD {d1}\n", encoding="utf-8")
+        self.assertIn(str(d1), bash_path())
+        self.assertIn(str(d1), bash_path())  # second shell: zsh isn't asked again
+        self.assertEqual(calls.read_text().count("call"), 1)
+        with open(self.home / ".zshrc", "a", encoding="utf-8") as zshrc:
+            zshrc.write(f"ADD {d2}\n")  # later, they paste an install line into ~/.zshrc
+        future = (self.home / ".cache" / "zsh-path").stat().st_mtime + 5
+        os.utime(self.home / ".zshrc", (future, future))
+        self.assertIn(str(d2), bash_path())
+        self.assertEqual(calls.read_text().count("call"), 2)
+
     # --- links
 
     def test_link_archives_old_rules_with_their_path_and_links_everything(self):

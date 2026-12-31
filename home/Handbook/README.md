@@ -46,5 +46,6 @@ One row per tool. Setup fills this in, and agents keep it current. Delete the ro
 | imsg (Mac) | Messages (asks before sending) | "what did … text me about …?" | | `imsg chats --limit 1 --json` | needs Full Disk Access for T3 | |
 | Tailscale | the private link between devices | | | `tailscale status` | | |
 | FluidVoice | dictation everywhere: hold **fn** | hold fn and speak | | types into a note | re-grant Microphone, Accessibility | |
+| Bash (login shell) | agents' and Terminal's shell; picks up anything added to zsh's PATH | | `~/.bash_profile`, `~/.bashrc`, `~/.zprofile` (the "computer setup" block) | `echo $SHELL` | delete `~/.cache/zsh-path` to re-read zsh | |
 | Git, Node, Python | undo history; runtimes | | | `git --version`, `node --version`, `python3 --version` | | |
 | Board | what agents track and what needs {Name} | **Board** in the Home project | `Board/board.py` | the page opens | `python3 Board/board.py` in a terminal | |
