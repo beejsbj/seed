@@ -25,6 +25,9 @@
 set -uo pipefail
 
 SEED_DIR="${SEED_DIR:-$HOME/seed-setup}"
+SYSTEM_APPS="${SEED_SYSTEM_APPS:-/Applications}"            # tests point these at a temporary folder
+BREW_FALLBACKS="${SEED_BREW_FALLBACKS-/opt/homebrew/bin/brew /usr/local/bin/brew}"
+MARKER=".setup-copy"   # written when ~/seed-setup is created for setup; finish deletes only a marked copy
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BEGIN_MARK="# >>> computer setup >>>"
 END_MARK="# <<< computer setup <<<"
@@ -54,7 +57,7 @@ login_shell() {  # the account's login shell; $SHELL stays stale until the next 
 
 brew_bin() {
   local b
-  for b in "$(command -v brew 2>/dev/null || true)" /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  for b in "$(command -v brew 2>/dev/null || true)" $BREW_FALLBACKS; do
     if [ -n "$b" ] && [ -x "$b" ]; then printf '%s' "$b"; return 0; fi
   done
   return 1
@@ -81,7 +84,7 @@ version_at_least() {  # version_at_least "3.12.1" 3 10
 
 app_path() {  # app_path "ChatGPT" -> /Applications/ChatGPT.app, exact name only
   local a
-  for a in "/Applications/$1.app" "$HOME/Applications/$1.app"; do
+  for a in "$SYSTEM_APPS/$1.app" "$HOME/Applications/$1.app"; do
     if [ -d "$a" ]; then printf '%s' "$a"; return 0; fi
   done
   return 1
@@ -89,7 +92,7 @@ app_path() {  # app_path "ChatGPT" -> /Applications/ChatGPT.app, exact name only
 
 t3_app() {  # T3's bundle name varies ("T3 Code", "T3 Code (Beta)")
   local a
-  for a in "/Applications/T3 Code"*.app "$HOME/Applications/T3 Code"*.app; do
+  for a in "$SYSTEM_APPS/T3 Code"*.app "$HOME/Applications/T3 Code"*.app; do
     if [ -d "$a" ]; then printf '%s' "$a"; return 0; fi
   done
   return 1
@@ -333,8 +336,8 @@ cmd_tools() {
   [ "${1:-}" = "--no-whatsapp" ] && whatsapp=0
   curl_install gwscli https://dl.google.com/workspace-cli/install.sh
   if [ "$whatsapp" -eq 1 ]; then brew_formula wacli openclaw/tap/wacli; else skip "wacli (WhatsApp not linked)"; fi
-  brew_formula remindctl steipete/tap/remindctl
-  brew_formula imsg steipete/tap/imsg
+  if mac_ok 14; then brew_formula remindctl steipete/tap/remindctl; else skip "remindctl needs macOS 14 or later"; fi
+  if mac_ok 14; then brew_formula imsg steipete/tap/imsg; else skip "imsg needs macOS 14 or later"; fi
   brew_formula memo antoniorodr/memo/memo
   if arm_mac && mac_ok 14; then brew_cask "Ardia" ardia; else skip "Ardia needs Apple silicon and macOS 14+; use T3's Browser"; fi
   if app_path "Tailscale" >/dev/null; then pass "Tailscale already installed"; tailscale_command
@@ -358,11 +361,14 @@ cmd_link() {
     if [ -L "$target" ] && [ "$(readlink "$target")" = "$rules" ]; then pass "~/$t already linked"; continue; fi
     mkdir -p "$(dirname "$target")"
     if [ -e "$target" ] || [ -L "$target" ]; then
-      mkdir -p "$dir/Archive/before-setup/$(dirname "$t")"
-      mv "$target" "$dir/Archive/before-setup/$t"
-      printf 'ARCHIVED  ~/%s -> Archive/before-setup/%s. Fold what is worth keeping into Agents/AGENTS.md under "Kept from before", and show them.\n' "$t" "$t"
+      local backup="Archive/before-setup/$t" n=1
+      while [ -e "$dir/$backup" ] || [ -L "$dir/$backup" ]; do backup="Archive/before-setup/$t.$n"; n=$((n + 1)); done
+      mkdir -p "$(dirname "$dir/$backup")"
+      if ! mv "$target" "$dir/$backup"; then fail "couldn't move ~/$t aside; left it alone"; continue; fi
+      printf 'ARCHIVED  ~/%s -> %s. Fold what is worth keeping into Agents/AGENTS.md under "Kept from before", and show them.\n' "$t" "$backup"
     fi
-    ln -s "$rules" "$target" && pass "~/$t -> Agents/AGENTS.md"
+    if ln -s "$rules" "$target" && [ "$(readlink "$target")" = "$rules" ]; then pass "~/$t -> Agents/AGENTS.md"
+    else fail "couldn't link ~/$t"; fi
   done
   local root skill name
   for root in $SKILL_ROOTS; do
@@ -371,9 +377,9 @@ cmd_link() {
       skill="${skill%/}"; name="$(basename "$skill")"
       if [ -L "$HOME/$root/$name" ] && [ "$(readlink "$HOME/$root/$name")" = "$skill" ]; then continue; fi
       if [ -e "$HOME/$root/$name" ]; then fail "~/$root/$name already exists and isn't ours; left untouched. Ask them."; continue; fi
-      ln -s "$skill" "$HOME/$root/$name"
+      ln -s "$skill" "$HOME/$root/$name" || fail "couldn't link ~/$root/$name"
     done
-    pass "skills linked into ~/$root"
+    [ "$FAILS" -eq 0 ] && pass "skills linked into ~/$root"
   done
   [ "$FAILS" -eq 0 ]
 }
@@ -501,7 +507,7 @@ cmd_check() {
     for root in $SKILL_ROOTS; do
       for skill in "$dir"/Agents/skills/*/; do
         skill="$(basename "$skill")"
-        [ -e "$HOME/$root/$skill/SKILL.md" ] && pass "~/$root/$skill" || fail "~/$root/$skill (run link)"
+        [ "$(readlink "$HOME/$root/$skill" 2>/dev/null)" = "$dir/Agents/skills/$skill" ] && pass "~/$root/$skill" || fail "~/$root/$skill (run link)"
       done
     done
     [ -f "$dir/Board/board.py" ] && [ -f "$dir/t3.json" ] && pass "Board files" || fail "Board files"
@@ -528,18 +534,26 @@ cmd_finish() {
   local left
   left="$(grep -ril 'seed' "$dir" --exclude-dir=.git --exclude-dir=Archive --exclude-dir=Files 2>/dev/null | grep -v '/Handbook/setup-[^/]*\.md$' || true)"
   [ -z "$left" ] && pass "nothing in the workspace points back to setup" || { fail "these files still mention it:"; printf '%s\n' "$left" | sed 's/^/      /'; }
-  if have t3 && t3 thread list --project "$SEED_DIR" --json >/dev/null 2>&1; then
-    fail "a T3 project contains $SEED_DIR; remove it with: t3 project remove $SEED_DIR"
+  if ! have t3; then
+    fail "can't check T3's projects: the t3 command isn't on PATH (Settings -> About -> t3 command)"
+  elif t3 thread list --project "$SEED_DIR" --json >/dev/null 2>&1; then
+    fail "a T3 project contains $SEED_DIR. If it is $SEED_DIR's own project, remove it: t3 project remove $SEED_DIR. If it's a parent folder they use, ask them."
   fi
   local clones; clones="$(seed_clones)"
-  [ -z "$clones" ] || { fail "other copies of Seed are on this computer; delete them, since setup made them:"; printf '%s\n' "$clones" | sed 's/^/      /'; }
+  [ -z "$clones" ] || { fail "other copies of Seed are on this computer. Delete one only if this setup made it, otherwise ask them:"; printf '%s\n' "$clones" | sed 's/^/      /'; }
   if [ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]; then fail "the workspace has uncommitted changes; commit them first"; fi
   [ "$FAILS" -eq 0 ] || return 1
-  if [ -f "$SEED_DIR/SETUP.md" ] && [ -f "$SEED_DIR/seed.sh" ]; then
-    rm -rf "$SEED_DIR" && pass "removed $SEED_DIR"
-  else
-    skip "$SEED_DIR doesn't look like the setup copy; left alone"
+  if [ ! -f "$SEED_DIR/$MARKER" ]; then
+    skip "$SEED_DIR has no $MARKER marker, so it may not be the setup copy; left alone. Ask them."
+    return 0
   fi
+  local extra
+  extra="$(ls -A "$SEED_DIR" | grep -v -x -E "$MARKER|progress\.md|README\.md|SETUP\.md|seed\.sh|start\.sh|LICENSE|THIRD_PARTY\.md|\.gitignore|\.github|home|checks|scripts" || true)"
+  if [ -n "$extra" ]; then
+    fail "$SEED_DIR holds files setup didn't bring; left alone. Ask them about:"; printf '%s\n' "$extra" | sed 's/^/      /'
+    return 1
+  fi
+  rm -rf "$SEED_DIR" && pass "removed $SEED_DIR"
 }
 
 # --- main ------------------------------------------------------------------------------------------

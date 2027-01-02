@@ -93,13 +93,16 @@ fi
 
 # 3. Seed
 say "3. Seed"
-if [ -f "$SEED_DIR/SETUP.md" ]; then
+if [ -f "$SEED_DIR/SETUP.md" ] && [ -f "$SEED_DIR/.setup-copy" ]; then
   info "Already downloaded: $SEED_DIR"
+elif [ -e "$SEED_DIR" ] && [ -n "$(ls -A "$SEED_DIR" 2>/dev/null)" ]; then
+  fail "$SEED_DIR already exists with other files in it. Move or rename it, then run this again."
 else
   mkdir -p "$SEED_DIR"
   curl -fsSL "$SEED_TARBALL" | tar -xz -C "$SEED_DIR" --strip-components=1 \
     || fail "Couldn't download Seed from $SEED_URL. Check the internet connection and run this again."
   [ -f "$SEED_DIR/SETUP.md" ] || fail "The download looks incomplete: $SEED_DIR/SETUP.md is missing."
+  touch "$SEED_DIR/.setup-copy"  # marks this folder as the setup copy, so setup may delete it at the end
   info "Downloaded to $SEED_DIR"
 fi
 

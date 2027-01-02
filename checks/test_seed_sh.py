@@ -34,14 +34,21 @@ class SeedScriptTests(unittest.TestCase):
         executable(self.bin / "xcode-select", 'exit 0\n')
         executable(self.bin / "brew", f'echo "brew $*" >> "{log}"\n'
                    'case "$1" in shellenv) echo "true";; --prefix) echo "$HOME/brew";; esac\n')
+        # The stand-in Finder deletes only inside this test's temporary folder, never a real app.
         executable(self.bin / "osascript", f'echo "osascript $*" >> "{log}"\n'
                    'p="$(printf \'%s\' "$*" | sed -n \'s/.*Finder.*POSIX file "\\(.*\\)".*/\\1/p\')"\n'
-                   '[ -n "$p" ] && rm -rf "$p"\nexit 0\n')
+                   f'case "$p" in "") ;; "{self.tmp}"/*) rm -rf "$p" ;; *) echo "refused: $p" >&2; exit 1 ;; esac\nexit 0\n')
+        # No test reaches the network: installers fetched with curl do nothing.
+        executable(self.bin / "curl", f'echo "curl $*" >> "{log}"\necho true\n')
+        (self.tmp / "SystemApplications").mkdir()
+        (self.seed / ".setup-copy").touch()
         executable(self.bin / "launchctl", f'echo "launchctl $*" >> "{log}"\n')
 
     def run_seed(self, *args, **env):
         environment = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "SHELL": "/bin/zsh",
-                       "GIT_CONFIG_NOSYSTEM": "1"}
+                       "GIT_CONFIG_NOSYSTEM": "1",
+                       # Never the real /Applications or Homebrew, even when the tests run on a Mac.
+                       "SEED_SYSTEM_APPS": str(self.tmp / "SystemApplications"), "SEED_BREW_FALLBACKS": ""}
         environment.update(env)
         return subprocess.run([os.environ.get("SEED_TEST_BASH", "bash"), str(self.seed / "seed.sh"), *args], capture_output=True, text=True,
                               env=environment, cwd=str(self.home), timeout=60)
@@ -179,6 +186,7 @@ class SeedScriptTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(ws), "add", "-A"], check=True)
         subprocess.run(["git", "-C", str(ws), "commit", "-qm", "x"], check=True,
                        env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@x", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@x"})
+        executable(self.bin / "t3", "exit 1\n")
         result = self.run_seed("finish", str(ws))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("notes.md", result.stdout)
@@ -267,6 +275,29 @@ class SeedScriptTests(unittest.TestCase):
         self.assertIn("PASS  no placeholders left", result.stdout)
         self.assertIn("FAIL  login shell is Homebrew bash", result.stdout)
         self.assertNotEqual(result.returncode, 0)
+
+    def test_finish_leaves_a_folder_it_did_not_make(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Sam", "English")
+        executable(self.bin / "t3", "exit 1\n")
+        (self.seed / ".setup-copy").unlink()
+        result = self.run_seed("finish", str(ws))
+        self.assertIn("left alone", result.stdout)
+        self.assertTrue(self.seed.exists())
+        (self.seed / ".setup-copy").touch()
+        (self.seed / "their-notes.txt").write_text("mine\n")
+        result = self.run_seed("finish", str(ws))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("their-notes.txt", result.stdout)
+        self.assertTrue((self.seed / "their-notes.txt").exists())
+
+    def test_finish_needs_t3_to_check_projects(self):
+        ws = self.home / "Workspace"
+        self.run_seed("workspace", str(ws), "Sam", "English")
+        result = self.run_seed("finish", str(ws))  # no t3 on PATH
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("can't check T3's projects", result.stdout)
+        self.assertTrue(self.seed.exists())
 
     def test_not_a_mac(self):
         result = self.run_seed("look", FAKE_OS="Linux")

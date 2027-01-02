@@ -105,6 +105,19 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(made[0], "thread show thread-1 --json")
         self.assertTrue(made[1].startswith("thread send thread-1 Answer from the board"))
 
+    def test_answer_is_saved_before_the_chat_hears_it(self):
+        seen = self.tmp / "seen-at-send.txt"
+        target = self.root / "doing" / "2027-01-04-passport.md"
+        t3 = self.tmp / "t3"
+        t3.write_text("#!/bin/sh\n"
+                      'if [ "$2" = show ]; then printf \'{"thread":{"pendingRequestCount":0}}\'; exit 0; fi\n'
+                      f'cat "{target}" > "{seen}"\n'  # what the file held when the chat was told
+                      f'printf "%s\\n" "- agent edit" >> "{target}"\n', encoding="utf-8")  # the agent edits at once
+        t3.chmod(0o755)
+        board.answer(self.root, "2027-01-04-passport.md", "Online", today="2027-01-05", t3=str(t3))
+        self.assertIn("answer: Online", seen.read_text(encoding="utf-8"))
+        self.assertIn("- agent edit", target.read_text(encoding="utf-8"))  # not overwritten afterwards
+
     def test_chat_waiting_on_another_question_is_not_answered(self):
         t3 = fake_t3(self.tmp, pending=1)
         result = board.answer(self.root, "2027-01-04-passport.md", "Yes", today="2027-01-05", t3=str(t3))

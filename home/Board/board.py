@@ -154,22 +154,24 @@ def answer(root: Path, name: str, text: str, today: str | None = None, t3: str |
         raise BoardError(ERRORS["too-long"])
     source = root / "needs-you" / name
     target = root / "doing" / name
+    today = today or dt.date.today().isoformat()
     with _CLAIM:  # one answer at a time, so a double click can't answer twice
         if not source.is_file():
             raise BoardError(ERRORS["gone"])
         if target.exists():
             raise BoardError(ERRORS["clash"])
+        meta, body = parse(source.read_text(encoding="utf-8"))
+        meta["answer"] = _oneline(text)
+        if body and not body.endswith("\n"):
+            body += "\n"
+        body += f"- {today} · answered on the board: {_oneline(text)}\n"
+        # Save the answer in doing/ before telling the chat, so the chat never sees an answer
+        # the file doesn't hold, and its own edits can't be overwritten by a late write.
         target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.rename(source, target)  # claim the task before telling its chat
-        except FileNotFoundError:
-            raise BoardError(ERRORS["gone"]) from None
-    today = today or dt.date.today().isoformat()
-    meta, body = parse(target.read_text(encoding="utf-8"))
-    meta["answer"] = _oneline(text)
-    if body and not body.endswith("\n"):
-        body += "\n"
-    body += f"- {today} · answered on the board: {_oneline(text)}\n"
+        pending = target.with_name(f".{name}.saving")
+        pending.write_text(dump(meta, body), encoding="utf-8")
+        os.replace(pending, target)
+        source.unlink()
 
     status = "saved"
     threads = meta.get("threads") or []
@@ -180,9 +182,8 @@ def answer(root: Path, name: str, text: str, today: str | None = None, t3: str |
         message = f'Answer from the board on "{title}" ({name}): {text}'
         status, problem = _send(threads[0], message, t3)
         if status != "sent":
-            body += f"- {today} · not passed to its chat ({problem}); it is recorded here.\n"
-
-    target.write_text(dump(meta, body), encoding="utf-8")
+            with open(target, "a", encoding="utf-8") as log:  # append only: never replace later edits
+                log.write(f"- {today} · not passed to its chat ({problem}); it is recorded here.\n")
     return {"name": name, "lane": "doing", "status": status, "sent": status == "sent"}
 
 

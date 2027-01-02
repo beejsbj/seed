@@ -62,8 +62,10 @@ The T3 chat that runs setup keeps the plan, the record and the conversation. Han
 Seed lives in `~/seed-setup` until step 9 deletes it, and only there. Where this file says `SEED`, type `~/seed-setup`. If you already cloned it somewhere else, move that copy to `~/seed-setup`. `look` and `finish` flag stray copies. Before the plan is agreed, the only changes are downloading Seed and turning on voice. If it isn't there yet:
 
 ```
-mkdir -p ~/seed-setup && curl -fsSL https://github.com/beejsbj/seed/archive/refs/heads/main.tar.gz | tar -xz -C ~/seed-setup --strip-components=1
+if [ -e ~/seed-setup ] && [ ! -f ~/seed-setup/.setup-copy ]; then echo "STOP: ~/seed-setup exists and isn't a setup copy"; else mkdir -p ~/seed-setup && curl -fsSL https://github.com/beejsbj/seed/archive/refs/heads/main.tar.gz | tar -xz -C ~/seed-setup --strip-components=1 && touch ~/seed-setup/.setup-copy; fi
 ```
+
+If it prints `STOP`, a folder of theirs already has that name: ask them before doing anything with it.
 
 Keep the record in `SEED/progress.md` until the workspace exists, then in `<workspace>/Handbook/setup-<date>.md`, and leave a line in `SEED/progress.md` saying where it moved. Record the round-1 answers, each step done with its check, and what failed and how you fixed it. Keep their private details out of it: no email addresses, phone numbers, message or email contents, family members' names, or passwords. "Gmail signed in" is enough.
 
@@ -133,7 +135,7 @@ Round 1:
    Check: holding fn and speaking types into a note. From now on, they can answer by voice.
 3. `bash SEED/seed.sh shell-env`. It writes PATH and the agent defaults into `~/.bash_profile`, `~/.bashrc` and `~/.zprofile`, keeping what's already there. Bash also picks up anything zsh adds to PATH, now and later, such as an install line they paste into `~/.zshrc`.
 4. **Your tools.** Run `bash SEED/seed.sh agent-tools`. It installs the CUA driver and Ardia.
-   - They grant the CUA driver Accessibility and Screen Recording when macOS asks.
+   - Run `cua-driver permissions grant`, which brings up macOS's prompts (the installer skips its own guide without a terminal). They grant Accessibility and Screen Recording. Check with `cua-driver doctor` before using it.
    - In Ardia, they import their old browser's profile (signing out of the bank first, if round 1 said so). Leave saved payment cards out of the import if Ardia offers the choice; agents never need them. Then install the **Command Line** plugin from Ardia's settings; you can click through that part with the CUA driver.
 5. **Restart T3, so your shell finds the new tools.** T3 started before they existed, so your own PATH doesn't include them yet.
    - Write the record first.
@@ -158,16 +160,16 @@ From here, do the clicking yourself (see "Do the clicking yourself").
 7. **Move into the Home project.** Run `t3 project add <folder> --title Home`, then:
 
    ```
-   t3 thread start <folder> "Continue the computer setup as its orchestrator: read ~/seed-setup/SETUP.md from step 4, and the record in Handbook/." --title Setup
+   t3 thread start <folder> "Continue the computer setup as its orchestrator. Read all of ~/seed-setup/SETUP.md (its rules apply throughout) and the record in Handbook/, then carry on from step 4." --title Setup
    ```
 
-   Tell them: "Go to Home, then Setup. I'll carry on there." Once the Setup chat has answered, stop and settle this chat (`t3 thread settle <id>`; `t3 thread list --json` from your working folder shows the id). The Setup chat owns steps 4 to 9. If you are already a chat in the Home project, just continue.
+   Before starting it, write "handed over to the Setup chat" in the record. If the record already says so, don't start a second one: find the existing Setup chat with `t3 thread list --project <folder>`. Tell them: "Go to Home, then Setup. I'll carry on there." Once the Setup chat has answered, stop and settle this chat (`t3 thread settle <id>`; `t3 thread list --json` from your working folder shows the id). The Setup chat owns steps 4 to 9. If you are already a chat in the Home project, just continue.
 
 **Check:** T3 shows the Home project and the Setup chat; the provider answers a one-line message there; `git -C <folder> log` shows the first commit.
 
 ## 4. The rest of the tools, and the sign-ins
 
-`bash SEED/seed.sh tools` (add `--no-whatsapp` if round 1 said no). It installs gwscli (Google's own tool for Gmail, Calendar and Drive), wacli, remindctl, imsg, memo, Tailscale and tldraw office, and skips whatever step 2 already installed. Every line should be `PASS` or `SKIP`. Installers print their own output; if one asks for a password, they type it. Everything is installed, even tools they won't use yet: the Handbook points to each one.
+`bash SEED/seed.sh tools` (add `--no-whatsapp` if round 1 said no). Keep a list of every `SKIP`: each skipped tool's sign-in, check, Handbook row and intro item is skipped too, and the Handbook says why. It installs gwscli (Google's own tool for Gmail, Calendar and Drive), wacli, remindctl, imsg, memo, Tailscale and tldraw office, and skips whatever step 2 already installed. Every line should be `PASS` or `SKIP`. Installers print their own output; if one asks for a password, they type it. Everything is installed, even tools they won't use yet: the Handbook points to each one.
 
 Then, in order:
 
@@ -176,12 +178,12 @@ Then, in order:
    - If it installs gwscli's agent skills, put them in `<folder>/Agents/skills/` and run `seed.sh link <folder>` again, so every provider gets them.
    - Run `gwscli logging off`.
    - Use Ardia, where they're signed in to Google, to work through the Google Cloud console yourself: create a Personal-mode **Desktop** client, and leave "Use this client for an AI-powered agent" on. Google's consent and "Allow" screens are theirs to click.
-   - Run `gwscli auth setup --oauth_client_file=<downloaded file>`. Then run `gwscli auth login --bundle=readonly` in the background, as the guide does, and wait while they finish in the browser. Delete the downloaded client file afterwards, as the guide does.
+   - Do the guide's sign-in steps as written: they check for an existing sign-in first and confirm before replacing one. Register the downloaded client file with `gwscli auth setup`, then run `gwscli auth login --bundle=readonly` in the background and wait while they finish in the browser. Delete the downloaded client file afterwards, as the guide does.
    - Check: `gwscli auth status` shows them signed in, and `gwscli calendar list_events` and `gwscli gmail search_threads` return results. Use `--help` for the flags.
    - Agents start read-only, enforced by Google. When a task needs to change something, the agent asks, then runs `gwscli auth login "<command>"` for just that command.
    - Also connect the default provider's own Google connector, if it has one: Claude's Gmail, Calendar and Drive connectors in claude.ai settings, ChatGPT's Gmail and Drive apps for Codex, or Antigravity's Google plugins.
 2. **WhatsApp** (if round 1 said yes).
-   - Run `wacli auth`. They scan the QR code it shows: on the phone, WhatsApp → Linked devices → Link a device. Wait for the first sync.
+   - Run `WACLI_READONLY=0 wacli auth`. Pairing writes to its store, and the read-only default refuses it. They scan the QR code it shows: on the phone, WhatsApp → Linked devices → Link a device. Wait for the first sync.
    - Run `bash SEED/seed.sh wacli-sync`, which keeps it current in the background.
    - Check: `wacli --json chats list --limit 1`.
 3. **T3 becomes the browser.** Use the CUA driver:
@@ -233,13 +235,14 @@ Then, in order:
 
 ## 6. Phone
 
-1. They install **T3 Code** from the App Store or Google Play.
-   - On the computer, turn on Settings → Sharing & access → **T3 Connect** and sign in.
-   - They sign in to the same account on the phone.
-   - Turn on **Require approval for new devices**, and they approve the phone.
+**Only if round 1 said yes to the phone.** Otherwise skip this step, and put a `Board/later/` item offering it.
+
+1. On the computer, turn on Settings → Sharing & access → **Require approval for new devices** first, then **T3 Connect**, and sign in.
+   - They install **T3 Code** from the App Store or Google Play and sign in to the same account on the phone.
+   - They approve the phone on the computer.
 2. They install **Tailscale** on the phone and sign in to the same account. On the computer, turn on Settings → Sharing & access → **Tailscale HTTPS**.
 3. **Notifications.**
-   - On the computer, turn on **Publish agent activity**.
+   - On the computer, turn on **Publish agent activity** (the plan told them it sends chat titles through T3's relay).
    - On the phone, they turn on **Device Notifications** in T3's settings and allow them.
    - Set both to fire only when a thread needs them.
 4. **Only if round 1 said yes to SSH:**
@@ -264,7 +267,7 @@ Run `bash SEED/seed.sh apps`. Then, for each app chosen in round 1:
 
 ## 8. Check and write it down
 
-1. From a T3 chat, run `bash ~/seed-setup/seed.sh check <folder>`. Every line should be `PASS`, apart from tools round 1 ruled out. Note the result in the setup record.
+1. From a T3 chat, run `bash ~/seed-setup/seed.sh check <folder>` (add `--no-whatsapp` if round 1 said no). Every line should be `PASS`, apart from tools round 1 ruled out. Note the result in the setup record.
 2. Fill in `<folder>/Handbook/README.md`:
    - For every installed tool: what it's for, how to start using it, how it was installed (its Homebrew formula or cask, or its official installer), how to check it, how to fix it, how to remove it. Write the commands themselves, so the Handbook works without anything from setup.
    - Accounts: where each is signed in, never a password.
